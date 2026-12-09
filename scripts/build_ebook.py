@@ -875,6 +875,7 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
 
 
 def render_qa_contact_sheets(pdf_path: Path, out_dir: Path, slug: str) -> list[Path]:
+    out_dir.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(str(pdf_path))
     n = len(doc)
     per_sheet = 6
