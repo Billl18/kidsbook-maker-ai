@@ -60,17 +60,21 @@ Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badg
 
 ---
 
-## 4. Marketplace Listing Info & Google Drive Delivery (`PAUD Ebook AI`)
+## 4. Marketplace Listing Info, Flat `File Asli + Thumbnail` ZIP & Drive Date Upload (`PAUD Ebook AI`)
 1. Write concise product listing summary into `output/<slug>/listing_info.txt` (Judul menarik, Subjudul/Manfaat, Rentang Usia, Jumlah Halaman, Ukuran Kertas, Kata Kunci/Tags).
-2. Compute today's date in **WIB (`UTC+7`)**: `<Hari>, DD-MM-YYYY` (e.g., `Rabu, 10-12-2026`).
-3. Inside `PAUD Ebook AI / Hasil Ebook`:
+2. **NO ad-hoc `work/optimize_pdf.py`, NO `cp`, NO multi-line shell commands!** PDF optimization (`1500px` smart cap + `PyMuPDF garbage=4 deflate=True`) already runs automatically inside `build_ebook.py`!
+3. Package `output/<slug>` into **`output/<slug>.zip`** using ONLY this single-line static command:
+   ```bash
+   python3 scripts/pack_output.py output/<slug>
+   ```
+   This guarantees exact root entries inside `<slug>.zip` (NO outer wrapper folder when unzipped!):
+   - `File Asli/<slug>.pdf` & `File Asli/listing_info.txt`
+   - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png`
+4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Rabu, 09-12-2026`).
+5. Inside `PAUD Ebook AI / Hasil Ebook`:
    - Check if `<Hari>, DD-MM-YYYY` folder exists -> reuse if present, create if missing.
-   - Create subfolder `<slug>` inside it and upload:
-     1. `<slug>.pdf`
-     2. `<slug>_thumbnail_mockup.png`
-     3. `<slug>_inside_preview.png`
-     4. `listing_info.txt`
-4. Archive run history into `PAUD Ebook AI / Sudah Dieksekusi`:
+   - Upload **`<slug>.zip`** directly into `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`.
+6. Archive run history into `PAUD Ebook AI / Sudah Dieksekusi`:
    - If using a custom `.txt` from `Konsep Buku`, move it into `Sudah Dieksekusi`.
    - If running on zero-source daily autopilot, save a lightweight record `.txt` named **`<Hari>_<Mode>_<Preset>_<ArtStyle>_<slug>.txt`** inside `Sudah Dieksekusi` (containing book title, mode, preset, art style, topic summary) so future scheduled runs NEVER repeat the same theme, preset, or style!
-5. Send `<slug>_thumbnail_mockup.png`, `<slug>_inside_preview.png`, and `<slug>.pdf` in chat along with a concise summary.
+7. Send **`<slug>.zip`** directly in chat (along with inline visual preview & book summary).

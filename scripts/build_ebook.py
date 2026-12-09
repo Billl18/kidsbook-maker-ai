@@ -10,6 +10,7 @@ exact-count math/matching validators, 5 rotated visual presets, and PyMuPDF QA c
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import math
 import random
@@ -121,12 +122,34 @@ def draw_fit_image(
     align_x: str = "center",
     align_y: str = "center",
 ) -> tuple[float, float, float, float]:
-    """Draw image preserving exact natural aspect ratio inside (box_x, box_y, box_w, box_h)."""
+    """Draw image preserving exact natural aspect ratio inside (box_x, box_y, box_w, box_h) with auto-300DPI cap."""
     p = Path(img_path)
     if not p.is_file():
         raise FileNotFoundError(f"Missing asset image: {p}")
     with Image.open(p) as im:
+        im.load()
         iw, ih = im.size
+        # Cap oversized assets cleanly to keep PDF light (<6MB) while preserving 300+ DPI print sharpness
+        max_dim = 1500
+        if max(iw, ih) > max_dim:
+            ratio = max_dim / float(max(iw, ih))
+            im = im.resize((max(1, int(round(iw * ratio))), max(1, int(round(ih * ratio)))), Image.Resampling.LANCZOS)
+            iw, ih = im.size
+
+        has_alpha = im.mode in ("RGBA", "LA") or ("transparency" in im.info)
+        buf = io.BytesIO()
+        if not has_alpha and p.suffix.lower() in (".jpg", ".jpeg"):
+            im.convert("RGB").save(buf, format="JPEG", quality=90, optimize=True)
+            buf.seek(0)
+            reader = ImageReader(buf)
+        elif not has_alpha and im.mode == "RGB" and max(iw, ih) >= 700:
+            # High-detail painted storybook scene -> light high-quality JPEG stream
+            im.save(buf, format="JPEG", quality=90, optimize=True)
+            buf.seek(0)
+            reader = ImageReader(buf)
+        else:
+            reader = ImageReader(im)
+
     scale = min(box_w / max(1, iw), box_h / max(1, ih))
     dw = iw * scale
     dh = ih * scale
@@ -145,7 +168,7 @@ def draw_fit_image(
     else:
         dy = box_y
 
-    c.drawImage(ImageReader(str(p)), dx, dy, width=dw, height=dh, mask="auto")
+    c.drawImage(reader, dx, dy, width=dw, height=dh, mask="auto")
     return dx, dy, dw, dh
 
 
@@ -910,7 +933,13 @@ def build_ebook(config_path: Path) -> Path:
         render_page(c, pw, ph, preset, page, idx, assets, tt_trace, lang)
         c.showPage()
     c.save()
-    print(f"[ok] Built E-Book PDF: {out_pdf} | pages={len(pages)} | preset={preset_name} | size={out_pdf.stat().st_size} bytes")
+    # Built-in lossless PDF compression & stream cleanup (eliminates external optimize_pdf.py steps)
+    opt_tmp = out_pdf.with_suffix(".opt.pdf")
+    doc_opt = fitz.open(str(out_pdf))
+    doc_opt.save(str(opt_tmp), garbage=4, deflate=True, clean=True)
+    doc_opt.close()
+    opt_tmp.replace(out_pdf)
+    print(f"[ok] Built Optimized E-Book PDF: {out_pdf} | pages={len(pages)} | preset={preset_name} | size={out_pdf.stat().st_size} bytes")
 
     qa_dir = Path(cfg.get("qa_dir", out_dir))
     render_qa_contact_sheets(out_pdf, qa_dir, slug)

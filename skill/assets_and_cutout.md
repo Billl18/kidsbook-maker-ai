@@ -32,10 +32,11 @@ To guarantee the main character NEVER morphs face, hair, hijab, or outfit across
      - **ZERO text, ZERO speech bubbles, ZERO page numbers inside the image!**
      - Same consistent art style (e.g., *Warm Gouache & Colored Pencil Storybook Illustration*) and exact character appearance from `character_sheet.png`.
      - Landscape/4:3 proportion (`4:3` fits our top 65% `story_page` frame cleanly!).
-   - Clean/register into `assets_manifest.json` (`--mode single`, keeping background intact for full scenic storybook panels — wait: for full-scene backgrounds that reach the edges, simply add `"scene_01": {"path": "work/scene_01.png", ...}` directly OR pass through a lightweight Pillow crop check so you don't accidentally floodfill sky clouds! Use `slice_cutouts.py --mode single` ONLY on cutout subjects over white background, NOT on full painted scenes with sky!).
-   - **CRITICAL RULE**:
-     - Use **`slice_cutouts.py` (`edge_floodfill_remove_bg`)** ONLY for objects drawn on **solid `#FFFFFF` white background** (cover cutout hero, sticker icons, math objects, shadow matching silhouettes).
-     - For **full painted `storybook` scenes** (with skies, rooms, gardens), inspect visually with `read_file` to ensure 0 text inside image, and register `(path, width, height)` directly into `work/assets_manifest.json` (preserving full cozy scene!).
+   - **MUST use `scripts/slice_cutouts.py --mode scene`** to cap oversized pixels (`max 1600px`) cleanly and update `work/assets_manifest.json` in 1 safe command without stripping painted sky/backgrounds:
+     ```bash
+     python3 scripts/slice_cutouts.py work/scene_01.png --mode scene --names "scene_01" --out-dir work/cutouts --manifest work/assets_manifest.json
+     ```
+   - **NEVER write ad-hoc `work/*.py` helper scripts or inline `python3 -c` to resize or register scenes!** Always inspect each scene visually with `read_file` to ensure 0 text inside the image.
 
 ---
 

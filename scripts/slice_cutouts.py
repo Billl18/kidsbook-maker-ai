@@ -188,7 +188,16 @@ def process_assets(
                 nm = names[0] if names else input_path.stem
                 crops.append((nm, sub))
     else:
-        if mode == "single":
+        if mode == "scene":
+            # Full painted scene (e.g. storybook background): keep artwork intact, cap oversize pixels cleanly
+            max_dim = 1600
+            im_s = src
+            if max(im_s.width, im_s.height) > max_dim:
+                r = max_dim / float(max(im_s.width, im_s.height))
+                im_s = im_s.resize((max(1, int(round(im_s.width * r))), max(1, int(round(im_s.height * r)))), Image.Resampling.LANCZOS)
+            nm = names[0] if names else input_path.stem
+            crops.append((nm, im_s))
+        elif mode == "single":
             rgba = edge_floodfill_remove_bg(src)
             sub = tight_crop_rgba(rgba)
             if sub:
@@ -224,7 +233,7 @@ def process_assets(
     for nm, img_out in crops:
         slug = nm.strip().lower().replace(" ", "_")
         out_file = out_dir / f"{slug}.png"
-        img_out.save(out_file, "PNG")
+        img_out.save(out_file, "PNG", optimize=True)
         entry = {
             "path": str(out_file),
             "width": img_out.width,
@@ -252,7 +261,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Slice & background-remove kids book cutout assets.")
     parser.add_argument("input", help="Source image path (sticker pack, coloring sheet, or single scene).")
     parser.add_argument("--out-dir", default="work/cutouts", help="Directory for output transparent PNGs.")
-    parser.add_argument("--mode", choices=["islands", "grid", "single"], default="islands")
+    parser.add_argument("--mode", choices=["islands", "grid", "single", "scene"], default="islands")
     parser.add_argument("--cols", type=int, default=0, help="Grid columns if --mode grid.")
     parser.add_argument("--rows", type=int, default=0, help="Grid rows if --mode grid.")
     parser.add_argument("--names", default="", help="Comma-separated asset slugs in left-to-right, top-to-bottom order.")
