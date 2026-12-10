@@ -420,13 +420,15 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         c.setLineWidth(4)
         c.roundRect(card_m, card_m, pw - 2 * card_m, ph - 2 * card_m, 26, stroke=1, fill=1)
 
-        # Age badge pill
-        age_txt = page.get("age_badge", "Usia 3–5 Tahun" if lang == "id" else "Ages 3–5")
-        c.setFillColor(hex_c(preset["accent"]))
-        c.roundRect(pw / 2 - 85, ph - 106, 170, 32, 16, stroke=0, fill=1)
-        c.setFillColor(colors.white)
-        c.setFont("TitleFont", 14)
-        c.drawCentredString(pw / 2, ph - 95, age_txt)
+        # Universal top pill inside PDF cover (NO PAUD/TK/age brackets inside book pages!)
+        age_txt = page.get("age_badge", "Edisi Belajar & Kreatif" if lang == "id" else "Learn & Create Series")
+        if age_txt:
+            c.setFillColor(hex_c(preset["accent"]))
+            pill_w = max(170, len(age_txt) * 8.2 + 28)
+            c.roundRect(pw / 2 - pill_w / 2, ph - 106, pill_w, 32, 16, stroke=0, fill=1)
+            c.setFillColor(colors.white)
+            c.setFont("TitleFont", 14)
+            c.drawCentredString(pw / 2, ph - 95, age_txt)
 
         # Cover title (auto-wrap)
         title_txt = page.get("title", "Buku Pintar Anak")
@@ -448,8 +450,8 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         if hero_key and hero_key in assets:
             draw_fit_image(c, assets[hero_key]["path"], 90, 125, pw - 180, ph - 390)
 
-        # Bottom series footer pill
-        footer = page.get("footer", "Seri Aktivitas Prasekolah Kreatif" if lang == "id" else "Preschool Activity Series")
+        # Bottom series footer pill (universal, NO PAUD/TK/Preschool tag inside book)
+        footer = page.get("footer", "Seri Aktivitas Belajar Kreatif" if lang == "id" else "Creative Learning Activity Series")
         c.setFillColor(hex_c(preset["card_bg"]))
         c.roundRect(80, 62, pw - 160, 38, 19, stroke=0, fill=1)
         c.setFillColor(hex_c(preset["accent2"]))

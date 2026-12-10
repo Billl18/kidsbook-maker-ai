@@ -4,8 +4,9 @@
 
 ---
 
-## 1. Golden Rules for Preschool Content (Keep It Natural & Age-Right)
-- **No Over-Complicated Jargon**: Use warm, encouraging instructions children/parents immediately understand:
+## 1. Golden Rules for Content (Universal, Warm & Zero-Typo)
+- **NEVER Write `"PAUD"`, `"TK"`, `"Prasekolah"`, `"Preschool"`, or Age Limits Inside the PDF Pages**: Keep covers, footers, titles, and exercises **100% universal** (`"Seri Aktivitas Belajar"`, `"Buku Aktivitas Pintar"`, `"Kids Activity Workbook"`) so older kids (early elementary/SD) also enjoy using the book without feeling mislabeled! Age/PAUD/TK labels belong **ONLY** on the marketplace **thumbnail mockup** (`render_mockup.py`), never inside the book PDF itself.
+- **No Over-Complicated Jargon**: Use warm, encouraging instructions:
   - *Menulis*: `"Ayo tebalkan garis putus-putus ini pelan-pelan!"`
   - *Membaca*: `"Eja suku katanya, lalu tebalkan katanya ya!"`
   - *Menghitung*: `"Hitung gambarnya dengan telunjukmu, lalu lingkari angkanya!"`

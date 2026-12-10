@@ -73,7 +73,8 @@ Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badg
    - `File Asli/<slug>.pdf` *(strictly 1 file only!)*
    - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png` *(Book Summary + Realistic 3D Printable Mockup)*
 4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Kamis, 10-12-2026`).
-5. **Upload `.zip` ONLY to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` file in chat — reply cleanly in chat with title, mode/lang/orientation summary & Drive upload path!)*.
-6. **Archive into `PAUD Ebook AI / Sudah Dieksekusi`**:
+5. **Upload `.zip` ONLY to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` in chat!)*.
+6. **Keep Chat Reply Minimal**: After completing upload & archiving, reply in chat with **NO long explanation/summary** — simply say **"Sudah beres."** (plus at most the filename/folder path if helpful).
+7. **Archive into `PAUD Ebook AI / Sudah Dieksekusi`**:
    - Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`) / `Konsep Buku`: **move** processed source image or `.txt` into `Sudah Dieksekusi`.
    - Mode 3 (`AUTO MESIN`): Upload 1 small record `.txt` named **`MESIN_<LANG_UPPER>_<Mode>_<Orient>_<Preset>_<slug>.txt`** (e.g., `MESIN_EN_comic_storybook_landscape_ocean_playful_sunny_bunny_adventure.txt`) into **`Sudah Dieksekusi`** so future `AUTO MESIN` runs query ONLY the newest 15–30 `MESIN_` filenames to balance ID/EN, portrait/landscape, and all 7 modes without ever repeating!
