@@ -5,13 +5,14 @@
 ---
 
 ## 1. Build Multi-Page Vector PDF & QA Sheets (`build_ebook.py`)
-Write `work/book_config.json`:
+Write `work/book_config.json` (supports `"lang": "id" | "en"`, `"paper": "A4"`, `"orientation": "portrait" | "landscape"`):
 ```json
 {
   "title": "Petualangan Huruf & Kata",
   "slug": "petualangan_huruf_kata",
   "lang": "id",
   "paper": "A4",
+  "orientation": "portrait",
   "preset": "botanical_sage",
   "assets_manifest": "work/assets_manifest.json",
   "out_dir": "output/petualangan_huruf_kata",
@@ -37,44 +38,42 @@ Open EVERY `work/qa/<slug>_qa_sheet_*.png` with `read_file`:
 
 ---
 
-## 3. Commercial Product Mockup Thumbnails (`render_mockup.py`)
-Generate a bright, cozy, inviting tabletop studio background `work/mockup_bg.png` (`2000x1500`, **NO text inside it**, sunlit pastel studio wood / warm linen desk with soft depth, **NEVER gloomy dark/black!**) — OR let `render_mockup.py` synthesize its clean studio gradient (`--theme warm|sage|sky|lavender`).
+## 3. Commercial 3D Digital Printable Mockup Thumbnails (`render_mockup.py`)
+Generate a bright, cozy, sunlit studio tabletop background `work/mockup_bg.png` (`2000x1500`, **NO text inside it**, warm bright wood/linen surface, **NEVER gloomy dark/black!**) — OR let `render_mockup.py` synthesize its realistic 3D tabletop studio backdrop (`--theme warm|sage|sky|lavender`).
 
-Run:
+Run (match `--lang` with the book's `"lang"` so badges & **Digital Printable PDF — Not a Physical Book** notice localize accurately!):
 ```bash
 python3 scripts/render_mockup.py output/<slug>/<slug>.pdf \
   --out-dir output/<slug> \
+  --lang id \
   --title "<Short Clean Display Title  •  Siap Cetak A4>" \
   --badge "<N> HALAMAN • PDF SIAP CETAK" \
   --age "USIA 3–5 TAHUN" \
-  --inside-header "Intip Isi Halaman Buku" \
+  --inside-header "Ringkasan Isi Halaman Buku" \
   --theme warm
 ```
-*(Optional: add `--bg-image work/mockup_bg.png` when custom bright tabletop background looks cleaner.)*
+*(When `"lang": "en"`, pass `--lang en`, English title/badge/age e.g. `--badge "20+ PAGES • PRINTABLE PDF" --age "AGES 3–5" --inside-header "Inside Book Summary Preview"`! Optional `--bg-image work/mockup_bg.png`.)*
 
 This creates TWO commercial listing images directly from real PDF pages:
-1. `output/<slug>/<slug>_thumbnail_mockup.png` (3D hero cover + fanned left/right peeking interior pages + realistic soft cast shadows + corner badges)
-2. `output/<slug>/<slug>_inside_preview.png` (`3x2` showcase of 6 interior pages)
+1. `output/<slug>/<slug>_thumbnail_mockup.png` (Realistic 3D book volume with spine & layered page-edge thickness + studio tabletop shadow + fanned interior pages + clear **"DIGITAL PRINTABLE PRODUCT (FILE PDF) — PRINT AT HOME, NOT A PHYSICAL BOOK"** banner!)
+2. `output/<slug>/<slug>_inside_preview.png` (`3x2` book summary showcase of 6 interior pages)
 
-Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badges, zero clipped title, and clean shadows!
+Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badges/printable notice, zero clipped title, and realistic 3D book shadows!
 
 ---
 
-## 4. Marketplace Listing Info, Flat `File Asli (1 File) + Thumbnail` ZIP & Drive Date Upload (`PAUD Ebook AI`)
-1. Write concise product listing metadata into `work/listing_info.txt` (Judul menarik, Subjudul/Manfaat, Rentang Usia, Jumlah Halaman, Ukuran Kertas, Kata Kunci/Tags — include this summary in chat, **NOT** inside `output/<slug>/`).
-2. **NO ad-hoc `work/optimize_pdf.py`, NO `cp`, NO multi-line shell commands!** PDF optimization (`1500px` smart cap + `PyMuPDF garbage=4 deflate=True`) already runs automatically inside `build_ebook.py`!
+## 4. Marketplace Info, Strict `.zip` (`File Asli + Thumbnail`), Drive Date Upload ONLY, & `Sudah Dieksekusi`
+1. Write concise product listing metadata into `work/listing_info.txt` (localized in `ID` or `EN` matching book language — **NOT** inside `output/<slug>/`).
+2. **NO ad-hoc `work/optimize_pdf.py`, NO `cp`, NO multi-line shell commands!** PDF optimization (`1500px` smart cap + `PyMuPDF garbage=4 deflate=True`) runs automatically inside `build_ebook.py`!
 3. Package `output/<slug>` into **`output/<slug>.zip`** using ONLY this single-line static command:
    ```bash
    python3 scripts/pack_output.py output/<slug>
    ```
-   This enforces **EXACTLY 1 file** inside `File Asli/` (no outer wrapper folder when unzipped!):
+   Enforces **EXACTLY 1 file** inside `File Asli/` (no outer wrapper folder when unzipped!):
    - `File Asli/<slug>.pdf` *(strictly 1 file only!)*
-   - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png`
-4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Rabu, 09-12-2026`).
-5. Inside `PAUD Ebook AI / Hasil Ebook`:
-   - Check if `<Hari>, DD-MM-YYYY` folder exists -> reuse if present, create if missing.
-   - Upload **`<slug>.zip`** directly into `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`.
-6. Archive run history into `PAUD Ebook AI / Sudah Dieksekusi`:
-   - If using a custom `.txt` from `Konsep Buku`, move it into `Sudah Dieksekusi`.
-   - If running on zero-source daily autopilot, save a lightweight record `.txt` named **`<Hari>_<Mode>_<Preset>_<ArtStyle>_<slug>.txt`** inside `Sudah Dieksekusi` (containing book title, mode, preset, art style, topic summary) so future scheduled runs NEVER repeat the same theme, preset, or style!
-7. Send **`<slug>.zip`** directly in chat (along with inline visual preview & listing summary).
+   - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png` *(Book Summary + Realistic 3D Printable Mockup)*
+4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Kamis, 10-12-2026`).
+5. **Upload `.zip` ONLY to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` file in chat — reply cleanly in chat with title, mode/lang/orientation summary & Drive upload path!)*.
+6. **Archive into `PAUD Ebook AI / Sudah Dieksekusi`**:
+   - Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`) / `Konsep Buku`: **move** processed source image or `.txt` into `Sudah Dieksekusi`.
+   - Mode 3 (`AUTO MESIN`): Upload 1 small record `.txt` named **`MESIN_<LANG_UPPER>_<Mode>_<Orient>_<Preset>_<slug>.txt`** (e.g., `MESIN_EN_comic_storybook_landscape_ocean_playful_sunny_bunny_adventure.txt`) into **`Sudah Dieksekusi`** so future `AUTO MESIN` runs query ONLY the newest 15–30 `MESIN_` filenames to balance ID/EN, portrait/landscape, and all 7 modes without ever repeating!

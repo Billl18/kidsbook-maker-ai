@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 Universal Preschool E-Book PDF Builder (300 DPI Vector + High-Res Cutouts):
-Supports all 6 book modes:
-  focus_writing | focus_reading | focus_math | focus_coloring | themed_bundle | storybook
-Includes fontTools->ReportLab vector dotted tracing, algorithmic solvable mazes,
-exact-count math/matching validators, 5 rotated visual presets, and PyMuPDF QA contact sheets.
+Supports all 7 book modes (A4 Portrait & Landscape, ID & EN):
+  focus_writing | focus_reading | focus_math | focus_coloring | themed_bundle | storybook | comic_storybook
+Includes fontTools->ReportLab vector dotted tracing, solvable mazes, comic speech bubbles,
+exact-count math/matching validators, 5 visual presets, and PyMuPDF QA contact sheets.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import fitz  # PyMuPDF
 from PIL import Image
 from fontTools.ttLib import TTFont
 from reportlab.lib import colors
-from reportlab.lib.pagesizes import A4, letter
+from reportlab.lib.pagesizes import A4, landscape, letter
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont as RLTTFont
@@ -463,16 +463,30 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         c.setFillColor(hex_c(preset["card_bg"]))
         c.setStrokeColor(hex_c(preset["card_border"]))
         c.setLineWidth(2)
-        c.roundRect(80, ph * 0.42, pw - 160, 220, 20, stroke=1, fill=1)
-        c.setFillColor(hex_c(preset["title"]))
-        c.setFont("TitleFont", 24)
-        c.drawCentredString(pw / 2, ph * 0.42 + 165, "Nama / Name:" if lang == "id" else "Name:")
-        c.setStrokeColor(hex_c(preset["accent"]))
-        c.setDash([5, 4], 0)
-        c.line(120, ph * 0.42 + 95, pw - 120, ph * 0.42 + 95)
-        c.setDash([], 0)
-        if page.get("asset") and page["asset"] in assets:
-            draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - 110, 95, 220, 200)
+        if pw > ph:
+            # Landscape balanced 2-column owner card
+            box_w = pw * 0.46
+            c.roundRect(64, ph * 0.25, box_w, ph * 0.50, 20, stroke=1, fill=1)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 24)
+            c.drawCentredString(64 + box_w / 2, ph * 0.58, "Nama / Name:" if lang == "id" else "Name:")
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setDash([5, 4], 0)
+            c.line(96, ph * 0.43, 64 + box_w - 32, ph * 0.43)
+            c.setDash([], 0)
+            if page.get("asset") and page["asset"] in assets:
+                draw_fit_image(c, assets[page["asset"]]["path"], 64 + box_w + 28, ph * 0.20, pw - (64 + box_w + 92), ph * 0.58)
+        else:
+            c.roundRect(80, ph * 0.42, pw - 160, 220, 20, stroke=1, fill=1)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 24)
+            c.drawCentredString(pw / 2, ph * 0.42 + 165, "Nama / Name:" if lang == "id" else "Name:")
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setDash([5, 4], 0)
+            c.line(120, ph * 0.42 + 95, pw - 120, ph * 0.42 + 95)
+            c.setDash([], 0)
+            if page.get("asset") and page["asset"] in assets:
+                draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - 110, 95, 220, 200)
         return
 
     draw_page_chrome(c, pw, ph, preset, page.get("title", ""), page.get("instruction", ""), page_num)
@@ -817,52 +831,206 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             draw_fit_image(c, assets[page["goal_asset"]]["path"], min(left_x + content_w - 64, mx0 + maze_size + 6), my0 + 4, 62, 62)
 
     elif ptype == "story_page":
-        # Clean top illustration + spacious bottom story card
-        art_h = (content_top - content_bot) * 0.65
-        txt_h = (content_top - content_bot) * 0.31
         ak = page.get("asset")
-        if ak and ak in assets:
-            c.setFillColor(hex_c(preset["card_bg"]))
-            c.setStrokeColor(hex_c(preset["card_border"]))
-            c.setLineWidth(2)
-            c.roundRect(left_x, content_top - art_h, content_w, art_h, 18, stroke=1, fill=1)
-            draw_fit_image(c, assets[ak]["path"], left_x + 12, content_top - art_h + 12, content_w - 24, art_h - 24)
-
-        c.setFillColor(colors.white)
-        c.setStrokeColor(hex_c(preset["accent"]))
-        c.setLineWidth(2)
-        c.roundRect(left_x, content_bot, content_w, txt_h, 16, stroke=1, fill=1)
-
         story_txt = page.get("text", "")
         fsize = float(page.get("font_size", 18))
-        lines = wrap_text_lines(story_txt, "BodyBold", fsize, content_w - 48)
-        line_gap = fsize * 1.45
-        start_y = content_bot + txt_h / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.3
-        c.setFillColor(hex_c(preset["title"]))
-        c.setFont("BodyBold", fsize)
-        for i, ln in enumerate(lines):
-            c.drawCentredString(left_x + content_w / 2, start_y - i * line_gap, ln)
+        if pw > ph:
+            # Landscape side-by-side storybook spread
+            art_w = content_w * 0.58
+            txt_w = content_w * 0.38
+            ch = content_top - content_bot
+            if ak and ak in assets:
+                c.setFillColor(hex_c(preset["card_bg"]))
+                c.setStrokeColor(hex_c(preset["card_border"]))
+                c.setLineWidth(2)
+                c.roundRect(left_x, content_bot, art_w, ch, 18, stroke=1, fill=1)
+                draw_fit_image(c, assets[ak]["path"], left_x + 12, content_bot + 12, art_w - 24, ch - 24)
+            tx0 = left_x + art_w + content_w * 0.04
+            c.setFillColor(colors.white)
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(2)
+            c.roundRect(tx0, content_bot, txt_w, ch, 18, stroke=1, fill=1)
+            lines = wrap_text_lines(story_txt, "BodyBold", fsize, txt_w - 40)
+            line_gap = fsize * 1.48
+            start_y = content_bot + ch / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.3
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("BodyBold", fsize)
+            for i, ln in enumerate(lines):
+                c.drawCentredString(tx0 + txt_w / 2, start_y - i * line_gap, ln)
+        else:
+            # Portrait top illustration + spacious bottom story card
+            art_h = (content_top - content_bot) * 0.65
+            txt_h = (content_top - content_bot) * 0.31
+            if ak and ak in assets:
+                c.setFillColor(hex_c(preset["card_bg"]))
+                c.setStrokeColor(hex_c(preset["card_border"]))
+                c.setLineWidth(2)
+                c.roundRect(left_x, content_top - art_h, content_w, art_h, 18, stroke=1, fill=1)
+                draw_fit_image(c, assets[ak]["path"], left_x + 12, content_top - art_h + 12, content_w - 24, art_h - 24)
+
+            c.setFillColor(colors.white)
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(2)
+            c.roundRect(left_x, content_bot, content_w, txt_h, 16, stroke=1, fill=1)
+
+            lines = wrap_text_lines(story_txt, "BodyBold", fsize, content_w - 48)
+            line_gap = fsize * 1.45
+            start_y = content_bot + txt_h / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.3
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("BodyBold", fsize)
+            for i, ln in enumerate(lines):
+                c.drawCentredString(left_x + content_w / 2, start_y - i * line_gap, ln)
+
+    elif ptype == "comic_page":
+        # Child-friendly comic story page: short narration banner + 2-4 graphic panels + clean speech bubbles
+        cur_top = content_top
+        narration = page.get("narration", "").strip()
+        if narration:
+            n_size = float(page.get("narration_size", 14.5))
+            n_lines = wrap_text_lines(narration, "BodyBold", n_size, content_w - 36)[:2]
+            nar_h = len(n_lines) * (n_size * 1.35) + 18
+            c.setFillColor(hex_c("#FEF9C3"))
+            c.setStrokeColor(hex_c("#1E293B"))
+            c.setLineWidth(2.2)
+            c.roundRect(left_x, cur_top - nar_h, content_w, nar_h, 12, stroke=1, fill=1)
+            c.setFillColor(hex_c("#1E293B"))
+            c.setFont("BodyBold", n_size)
+            ny0 = cur_top - 12 - n_size * 0.85
+            for i, ln in enumerate(n_lines):
+                c.drawCentredString(left_x + content_w / 2, ny0 - i * n_size * 1.35, ln)
+            cur_top -= (nar_h + 12)
+
+        panels = page.get("panels", [])
+        np = len(panels)
+        if np <= 0:
+            return
+        if pw > ph:
+            cols = min(3, np) if np != 4 else 2
+        else:
+            cols = 1 if np <= 2 else 2
+        rows_c = math.ceil(np / cols)
+        gap_x, gap_y = 14.0, 14.0
+        pan_w = (content_w - gap_x * (cols - 1)) / cols
+        pan_h = (cur_top - content_bot - gap_y * (rows_c - 1)) / rows_c
+
+        for idx, pan in enumerate(panels):
+            rr, cc = divmod(idx, cols)
+            # Span last panel full width cleanly on odd 3-panel portrait strip
+            span_full = (cols == 2 and np == 3 and idx == 2)
+            w_this = content_w if span_full else pan_w
+            px0 = left_x if span_full else (left_x + cc * (pan_w + gap_x))
+            py0 = cur_top - (rr + 1) * pan_h - rr * gap_y
+
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.setStrokeColor(hex_c("#1E293B"))
+            c.setLineWidth(2.6)
+            c.roundRect(px0, py0, w_this, pan_h, 14, stroke=1, fill=1)
+
+            cap_h = 0.0
+            cap_txt = pan.get("caption", "").strip()
+            if cap_txt:
+                c_size = 12.0
+                c_lines = wrap_text_lines(cap_txt, "BodyBold", c_size, w_this - 24)[:2]
+                cap_h = len(c_lines) * (c_size * 1.3) + 12
+
+            ak = pan.get("asset")
+            if ak and ak in assets:
+                draw_fit_image(c, assets[ak]["path"], px0 + 6, py0 + cap_h + 6, w_this - 12, pan_h - cap_h - 12)
+
+            if cap_txt:
+                c.setFillColor(colors.white)
+                c.setStrokeColor(hex_c("#1E293B"))
+                c.setLineWidth(1.6)
+                c.roundRect(px0 + 6, py0 + 6, w_this - 12, cap_h - 4, 8, stroke=1, fill=1)
+                c.setFillColor(hex_c("#0F172A"))
+                c.setFont("BodyBold", c_size)
+                cy0 = py0 + cap_h - 12 - c_size * 0.2
+                for j, cln in enumerate(c_lines):
+                    c.drawCentredString(px0 + w_this / 2, cy0 - j * c_size * 1.3, cln)
+
+            for bub in pan.get("bubbles", []):
+                btxt = bub.get("text", "").strip()
+                if not btxt:
+                    continue
+                bf = float(bub.get("font_size", 12.5))
+                max_bw = min(w_this * 0.62, 210.0)
+                blines = wrap_text_lines(btxt, "BodyBold", bf, max_bw - 24)[:3]
+                txt_w_max = max((pdfmetrics.stringWidth(l, "BodyBold", bf) for l in blines), default=40.0)
+                bw = max(68.0, min(max_bw, txt_w_max + 26.0))
+                bh = len(blines) * (bf * 1.28) + 16.0
+                bx_center = px0 + float(bub.get("x", 0.5)) * w_this
+                by_center = py0 + cap_h + float(bub.get("y", 0.72)) * (pan_h - cap_h)
+                bx0 = max(px0 + 10.0, min(px0 + w_this - bw - 10.0, bx_center - bw / 2))
+                by0 = max(py0 + cap_h + 18.0, min(py0 + pan_h - bh - 10.0, by_center - bh / 2))
+                tail_dir = bub.get("tail", "bl")
+
+                # Tail geometry pointing cleanly from bubble bottom/top edge
+                tip_dx = -16.0 if "l" in tail_dir else (16.0 if "r" in tail_dir else 0.0)
+                base_cx = bx0 + (bw * 0.30 if "l" in tail_dir else (bw * 0.70 if "r" in tail_dir else bw * 0.50))
+                if tail_dir.startswith("t"):
+                    t_pts = [(base_cx - 7, by0 + bh - 2), (base_cx + 7, by0 + bh - 2), (base_cx + tip_dx, by0 + bh + 16)]
+                else:
+                    t_pts = [(base_cx - 7, by0 + 2), (base_cx + 7, by0 + 2), (base_cx + tip_dx, by0 - 16)]
+
+                # 1. Black comic outline pass (pill + tail)
+                c.saveState()
+                c.setFillColor(hex_c("#1E293B"))
+                c.setStrokeColor(hex_c("#1E293B"))
+                c.setLineWidth(3.6)
+                c.setLineJoin(1)
+                tp = c.beginPath()
+                tp.moveTo(*t_pts[0]); tp.lineTo(*t_pts[1]); tp.lineTo(*t_pts[2]); tp.close()
+                c.drawPath(tp, stroke=1, fill=1)
+                c.roundRect(bx0, by0, bw, bh, min(16.0, bh / 2), stroke=1, fill=1)
+                # 2. Clean seamless white fill interior pass on top
+                c.setFillColor(colors.white)
+                tp2 = c.beginPath()
+                tp2.moveTo(*t_pts[0]); tp2.lineTo(*t_pts[1]); tp2.lineTo(*t_pts[2]); tp2.close()
+                c.drawPath(tp2, stroke=0, fill=1)
+                c.roundRect(bx0 + 0.5, by0 + 0.5, bw - 1.0, bh - 1.0, min(15.5, (bh - 1.0) / 2), stroke=0, fill=1)
+                # 3. Bubble text
+                c.setFillColor(hex_c("#0F172A"))
+                c.setFont("BodyBold", bf)
+                ty0 = by0 + bh / 2 + (len(blines) - 1) * (bf * 1.24) / 2 - bf * 0.34
+                for j, bln in enumerate(blines):
+                    c.drawCentredString(bx0 + bw / 2, ty0 - j * (bf * 1.24), bln)
+                c.restoreState()
+
+        # Frame redraw cleanly around each panel
+        c.saveState()
+        c.setStrokeColor(hex_c("#1E293B"))
+        c.setLineWidth(2.6)
+        for idx in range(np):
+            rr, cc = divmod(idx, cols)
+            span_full = (cols == 2 and np == 3 and idx == 2)
+            w_this = content_w if span_full else pan_w
+            px0 = left_x if span_full else (left_x + cc * (pan_w + gap_x))
+            py0 = cur_top - (rr + 1) * pan_h - rr * gap_y
+            c.roundRect(px0, py0, w_this, pan_h, 14, stroke=1, fill=0)
+        c.restoreState()
 
     elif ptype == "certificate":
         c.setFillColor(hex_c(preset["card_bg"]))
         c.setStrokeColor(hex_c(preset["accent"]))
         c.setLineWidth(4)
         c.roundRect(left_x + 10, content_bot + 16, content_w - 20, content_top - content_bot - 30, 22, stroke=1, fill=1)
+        is_land_cert = pw > ph
         c.setFillColor(hex_c(preset["accent"]))
         c.setFont("TitleFont", 34)
-        c.drawCentredString(pw / 2, content_top - 90, page.get("headline", "HEBAT! KAMU LUAR BIASA!" if lang == "id" else "AWESOME JOB!"))
+        c.drawCentredString(pw / 2, content_top - (68 if is_land_cert else 90), page.get("headline", "HEBAT! KAMU LUAR BIASA!" if lang == "id" else "AWESOME JOB!"))
         c.setFillColor(hex_c(preset["body"]))
         c.setFont("BodyBold", 18)
-        c.drawCentredString(pw / 2, content_top - 132, page.get("subline", "Kamu sudah menyelesaikan seluruh buku ini." if lang == "id" else "You completed the entire workbook!"))
-        # 3 colorable giant stars
-        for sx in (pw / 2 - 120, pw / 2, pw / 2 + 120):
-            sy = content_top - 245
+        c.drawCentredString(pw / 2, content_top - (104 if is_land_cert else 132), page.get("subline", "Kamu sudah menyelesaikan seluruh buku ini." if lang == "id" else "You completed the entire workbook!"))
+        sy = content_top - (168 if is_land_cert else 245)
+        star_offsets = (-155, 0, 155) if is_land_cert else (-120, 0, 120)
+        for sx_off in star_offsets:
+            sx = pw / 2 + sx_off
             c.setFillColor(colors.white)
             c.setStrokeColor(hex_c(preset["accent2"]))
             c.setLineWidth(3)
             p = c.beginPath()
             for k in range(10):
-                r_star = 44 if k % 2 == 0 else 19
+                r_star = 34 if (is_land_cert and k % 2 == 0) else (44 if k % 2 == 0 else (15 if is_land_cert else 19))
                 ang = math.radians(90 + k * 36)
                 px = sx + r_star * math.cos(ang)
                 py = sy + r_star * math.sin(ang)
@@ -871,17 +1039,20 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             p.close()
             c.drawPath(p, stroke=1, fill=1)
         if page.get("asset") in assets:
-            draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - 100, content_bot + 50, 200, 175)
+            ah = 128 if is_land_cert else 175
+            aw = 170 if is_land_cert else 200
+            ay = content_bot + 30 if is_land_cert else content_bot + 50
+            draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - aw / 2, ay, aw, ah)
 
 
-def render_qa_contact_sheets(pdf_path: Path, out_dir: Path, slug: str) -> list[Path]:
+def render_qa_contact_sheets(pdf_path: Path, out_dir: Path, slug: str, is_landscape: bool = False) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     doc = fitz.open(str(pdf_path))
     n = len(doc)
     per_sheet = 6
     sheets_out = []
-    cols, rows = 3, 2
-    thumb_w, thumb_h = 460, 620
+    cols, rows = (2, 3) if is_landscape else (3, 2)
+    thumb_w, thumb_h = (620, 440) if is_landscape else (460, 620)
     pad = 24
 
     for s_idx in range(0, n, per_sheet):
@@ -906,8 +1077,10 @@ def render_qa_contact_sheets(pdf_path: Path, out_dir: Path, slug: str) -> list[P
 def build_ebook(config_path: Path) -> Path:
     cfg = json.loads(config_path.read_text(encoding="utf-8-sig"))
     lang = cfg.get("lang", "id")
-    paper = cfg.get("paper", "A4" if lang == "id" else "letter")
-    pagesize = A4 if str(paper).lower() == "a4" else letter
+    paper = str(cfg.get("paper", "A4")).lower()
+    orient = str(cfg.get("orientation", "landscape" if "landscape" in paper else "portrait")).lower()
+    base_size = A4 if "a4" in paper or lang == "id" else letter
+    pagesize = landscape(base_size) if orient == "landscape" else base_size
     pw, ph = pagesize
 
     slug = cfg.get("slug", "ebook_paud")
@@ -943,7 +1116,7 @@ def build_ebook(config_path: Path) -> Path:
     print(f"[ok] Built Optimized E-Book PDF: {out_pdf} | pages={len(pages)} | preset={preset_name} | size={out_pdf.stat().st_size} bytes")
 
     qa_dir = Path(cfg.get("qa_dir", out_dir))
-    render_qa_contact_sheets(out_pdf, qa_dir, slug)
+    render_qa_contact_sheets(out_pdf, qa_dir, slug, is_landscape=(pw > ph))
     return out_pdf
 
 

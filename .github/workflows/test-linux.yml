@@ -68,6 +68,36 @@ jobs:
           Path("/tmp/kb_test/cfg.json").write_text(json.dumps(cfg))
           EOF
           python3 scripts/build_ebook.py /tmp/kb_test/cfg.json
-          python3 scripts/render_mockup.py /tmp/kb_test/out/uji_paud.pdf --out-dir /tmp/kb_test/out --title "Uji Coba PAUD" --badge "6 HALAMAN • PDF" --age "USIA 3-5 THN"
+          python3 scripts/render_mockup.py /tmp/kb_test/out/uji_paud.pdf --out-dir /tmp/kb_test/out --lang id --title "Uji Coba PAUD" --badge "6 HALAMAN • PDF" --age "USIA 3-5 THN"
           python3 scripts/pack_output.py /tmp/kb_test/out --name uji_paud
           python3 -c "import zipfile; z=zipfile.ZipFile('/tmp/kb_test/uji_paud.zip'); names=z.namelist(); print('ZIP:', names); fa=[n for n in names if n.startswith('File Asli/')]; th=[n for n in names if n.startswith('Thumbnail/')]; assert len(fa) == 1 and len(th) == 2 and not any(n.startswith('uji_paud/') for n in names)"
+
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+          cfg_comic = {
+              "title": "Sunny Bunny Comic",
+              "slug": "bunny_comic",
+              "lang": "en",
+              "paper": "A4",
+              "orientation": "landscape",
+              "preset": "ocean_playful",
+              "assets_manifest": "/tmp/kb_test/assets.json",
+              "out_dir": "/tmp/kb_test/out_en",
+              "qa_dir": "/tmp/kb_test/qa_en",
+              "pages": [
+                  {"type": "cover", "title": "Sunny Bunny Comic", "hero_asset": "apel"},
+                  {"type": "owner_page", "asset": "ikan"},
+                  {"type": "comic_page", "title": "Morning Park", "narration": "Bunny found a bright red apple.", "panels": [
+                      {"asset": "scene_01", "caption": "The sun shines brightly.", "bubbles": [{"text": "Hello friend!", "x": 0.72, "y": 0.75, "tail": "bl"}]},
+                      {"asset": "scene_01", "caption": "Sharing is fun!", "bubbles": [{"text": "Let's share!", "x": 0.30, "y": 0.75, "tail": "br"}]}
+                  ]},
+                  {"type": "story_page", "title": "Happy End", "asset": "scene_01", "text": "They smiled together under the warm sky."},
+                  {"type": "certificate", "asset": "apel"}
+              ]
+          }
+          Path("/tmp/kb_test/cfg_comic.json").write_text(json.dumps(cfg_comic))
+          EOF
+          python3 scripts/build_ebook.py /tmp/kb_test/cfg_comic.json
+          python3 scripts/render_mockup.py /tmp/kb_test/out_en/bunny_comic.pdf --out-dir /tmp/kb_test/out_en --lang en --theme sky
+          python3 scripts/pack_output.py /tmp/kb_test/out_en --name bunny_comic

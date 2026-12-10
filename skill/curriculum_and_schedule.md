@@ -1,56 +1,56 @@
-# Curriculum Planner, Weekly Schedule & Anti-Duplicate Skill
+# Curriculum Planner, Balanced Random Engine & Anti-Duplicate Skill
 
-> Used on EVERY autonomous run of `KidsBook-Maker-GitHub` so books are created **100% from scratch with zero manual image references**, never repeat themes/styles, and follow healthy preschool learning progression.
+> Used on EVERY autonomous run of `KidsBook-Maker-GitHub` (with **zero hardcoded weekday schedule** in prompts — Gemini Mode Tugas handles when tasks run, while this skill guarantees fair, non-repetitive book production every time!).
 
 ---
 
 ## 1. Google Drive Auto-Provisioning (`PAUD Ebook AI` — Zero Typo / Zero Duplicate)
 1. Locate folder **`PAUD Ebook AI`** on the active Google Drive account: **reuse** if present, **create** it if missing (NEVER duplicate).
-2. Inside `PAUD Ebook AI`, ensure these 3 exact subfolders exist (create ONLY missing ones):
-   - `Konsep Buku` *(optional custom `.txt` queue if user drops a manual prompt; usually empty on autopilot)*
-   - `Hasil Ebook` *(target uploads organized by `<Hari>, DD-MM-YYYY` / `<slug>`)*
-   - `Sudah Dieksekusi` *(history log archive so AI remembers every previous book's theme, art style, and preset)*
+2. Inside `PAUD Ebook AI`, ensure these 5 exact subfolders exist (create ONLY missing ones):
+   - `01_Wajib_Mirip` *(Priority #1 FIFO — reference cover/character image whose art style & character look MUST be matched ~85–95%)*
+   - `02_Referensi_Gaya` *(Priority #2 FIFO — inspiration image: take ~60% vibe/palette/style with a fresh theme)*
+   - `Konsep Buku` *(Priority #3 FIFO — optional `.txt` custom prompt queue)*
+   - `Hasil Ebook` *(WIB date folders `<Hari>, DD-MM-YYYY` -> `<slug>.zip`)*
+   - `Sudah Dieksekusi` *(archives used reference images / `.txt` concepts AND `MESIN_*` auto-run records)*
 
 ---
 
-## 2. Two Execution Modes (FIFO Custom OR Scheduled Zero-Source Autopilot)
-- **If `Konsep Buku` contains `.txt` file(s)**: Pick the oldest 1 file (**FIFO** by `createdTime ASC`), follow its theme/language/mode, then archive it to `Sudah Dieksekusi` once finished.
-- **If `Konsep Buku` is EMPTY (Normal Daily Scheduled Mode)**:
-  1. Compute today's day in **WIB (`Asia/Jakarta`, UTC+7)** and map it to today's primary Book Mode:
-     - **Senin (`Monday`)** -> `focus_writing` (Pra-menulis garis, huruf `A–Z`/`a–z` titik-titik, angka `1–20`)
-     - **Selasa (`Tuesday`)** -> `focus_reading` (Vokal, suku kata `ba-bi-bu`, kata bergambar, matching garis kata-ke-gambar)
-     - **Rabu (`Wednesday`)** -> `storybook` (Buku Cerita Bergambar PAUD orisinal + `character_sheet.png` konsisten + pesan moral, 12–16 hal)
-     - **Kamis (`Thursday`)** -> `focus_math` (Hitung objek presisi, penjumlahan/pengurangan visual, pola gambar, lebih banyak/sedikit)
-     - **Jumat (`Friday`)** -> **Edisi Akhlak / Karakter Baik / Islami Ramah Anak** *(Cerita bergambar adab/berbagi/keluarga atau aktivitas bertema akhlak)*
-     - **Sabtu (`Saturday`)** -> `focus_coloring` (Halaman mewarnai garis hitam tebal bersih tanpa shading abu-abu + kosakata nama objek)
-     - **Minggu (`Sunday`)** -> `themed_bundle` (*Busy Book* campuran seru 1 tema utuh: mewarnai + hitung + tracing + matching + maze)
-  2. **Read Archive History (`Sudah Dieksekusi`) BEFORE Picking Concept**:
-     - Inspect ALL filenames in `Sudah Dieksekusi` (named `<Mode>_<Preset>_<ArtStyle>_<TopicSlug>.txt`).
-     - **NEVER repeat** any topic already used in the last 15 books!
-     - **NEVER reuse** the same `preset` (`sunny_pastel`, `botanical_sage`, `ocean_playful`, `berry_storybook`, `ink_saver_clean`) or the same illustration art style as the immediately preceding books!
+## 2. 3-Mode Execution Flow & Token-Saving Balanced Random (`AUTO MESIN`)
+- **Mode 1 (`01_Wajib_Mirip` non-empty)**: Pick 1 oldest image (`createdTime ASC`), match its illustration style, character aesthetic, & palette ~85–95% faithfully across the book, then move the image to `Sudah Dieksekusi`.
+- **Mode 2 (`02_Referensi_Gaya` non-empty)**: Pick 1 oldest image (`createdTime ASC`), borrow ~60% mood/style/palette with fresh theme & subjects, then move the image to `Sudah Dieksekusi`.
+- **Optional Manual Text (`Konsep Buku` non-empty)**: Pick 1 oldest `.txt`, execute, then move `.txt` to `Sudah Dieksekusi`.
+- **Mode 3 (`AUTO MESIN` — When `01`, `02`, & `Konsep Buku` are ALL empty)**:
+  1. **Token-Saving History Lookup (15–30 Files Max!)**: Query **`Sudah Dieksekusi`** filtering **`name contains 'MESIN_'`** sorted `createdTime desc`, **limit `25` entries** (`fields: id, name`). Do **NOT** scan unrelated archive files or thousands of old docs!
+  2. **Algorithm 1 — Language Balance (50:50 `ID` vs `EN`)**:
+     - Count `MESIN_ID_` vs `MESIN_EN_` across the last 10–25 `MESIN_` entries and pick the underrepresented language (`lang`: `"id"` or `"en"`).
+     - When **`lang: "en"` (Global English Market)**: Use completely natural native English (US/UK consistent), international curriculum patterns (*Phonics, Sight Words, Pre-K Math, Ages 3–5, Counting 1–20*), relatable global aesthetics, `"paper": "A4"`, and pass `--lang en` to `render_mockup.py`!
+     - When **`lang: "id"` (Indonesian Market)**: Use warm Indonesian PAUD pedagogy (*suku kata ba-bi-bu, berhitung, menulis huruf/angka, akhlak ramah anak*), `"paper": "A4"`, and `--lang id`.
+     - *(Rule: ALWAYS produce **1 single-language book per run** — never mix Indonesian & English randomly inside one PDF unless intentionally teaching English vocab.)*
+  3. **Algorithm 2 — Fair Mode Balance (*Least-Used + Anti-Streak*)**:
+     - Across all **7 book modes**:
+       1. `focus_writing` (Pra-menulis / A–Z / a–z / 1–20 dotted tracing)
+       2. `focus_reading` (Phonics / suku kata / sight words / matching kata-gambar)
+       3. `focus_math` (Counting, +/- visual ops, patterns, count matching)
+       4. `focus_coloring` (Thick clean B&W line art + dotted word trace)
+       5. `themed_bundle` (1 cohesive busy-book mix: coloring + tracing + counting + matching + maze)
+       6. `storybook` (Original illustrated picture storybook + `character_sheet.png`, 12–16 pages)
+       7. **`comic_storybook`** (**NEW!** Child-friendly comic-panel picture book using `comic_page` with short narration + concise speech bubbles, 10–14 pages!)
+     - Count mode occurrences across the last 15–25 `MESIN_` files, **block the 1–2 most recently generated modes** (*anti-streak*), and pick randomly among the **least-used modes**! Never let Coloring or any single mode pile up!
+  4. **Algorithm 3 — Paper Orientation (`A4` Portrait vs Landscape) & Style Diversity**:
+     - **`orientation`**: `"landscape"` or `"portrait"` on `paper: "A4"` tailored naturally to the mode:
+       - `comic_storybook`: prefer **`A4` landscape** (`"orientation": "landscape"`) for roomy comic strips, OR portrait occasionally.
+       - `storybook` & `focus_coloring`: alternate cleanly between `A4` portrait & landscape.
+       - `focus_writing`, `focus_reading`, `focus_math`, `themed_bundle`: prefer `A4` portrait (with occasional `landscape` variety!).
+     - Vary `preset` (`sunny_pastel`, `botanical_sage`, `ocean_playful`, `berry_storybook`, `ink_saver_clean`), `ArtStyle`, `Age` (`2-3`, `3-4`, `4-6`), and `Topic` — NEVER repeating any topic from those 15–25 `MESIN_` records!
 
 ---
 
-## 3. Rotation Pools for Maximum Variety (Zero "Same-y" Output)
-Each new book picks **1 unused Topic**, **1 Preset**, **1 Illustration Style**, and **1 Target Age Group**:
-
-- **Target Age & Complexity**:
-  - `2-3 Tahun`: huge shapes, max `1–5` counting, simple straight/wave pre-writing lines, 1–3 word sentences.
-  - `3-4 Tahun`: capital letters `A–Z` chunks or numbers `1–10`, `2–3` syllable words, 3-pair matching, `5×5` maze.
-  - `4-6 Tahun`: lowercase/word tracing, `6–10` counting & simple `+` / `-`, `4–5` pair matching, short reading comprehension, `6×6`–`7×7` maze.
-- **Illustration Styles (Vary Across Runs!)**:
-  1. `Flat Kawaii Bold Outline` (clean vector-like cute mascot with soft pastel fills)
-  2. `Soft Watercolor Storybook` (gentle textured watercolor washes, cozy picture-book warmth)
-  3. `Playful Paper-Cut Collage` (layered bright craft paper textures & rounded silhouettes)
-  4. `Warm Crayon & Gouache` (cozy hand-painted gouache children's book illustration)
-  5. `Clean Rounded Educational Sticker` (thick dark outline friendly sticker aesthetic)
-- **Themes Pool** (expand freely, never repeat recent):
-  *Hewan Kebun Binatang, Dunia Bawah Laut, Buah & Sayur Segar, Transportasi Kota, Luar Angkasa, Dinosaurus Ramah, Serangga & Taman Bunga, Profesi Impian, Cuaca & Alam, Makanan Sehat, Peralatan Dapur/Rumah, Hutan Tropis Nusantara, Olahraga Anak, Alat Musik, Kebiasaan Baik Harian.*
-
----
-
-## 4. Target Page Count Per Single Run
-- **Workbooks (`focus_writing`, `focus_reading`, `focus_math`, `focus_coloring`, `themed_bundle`)**: **18–26 pages** (Cover + Owner Page + structured progressive exercises + Certificate).
-- **Illustrated Picture Books (`storybook` / Jumat)**: **12–16 pages** (Cover + 10–12 illustrated story pages + Moral Lesson / End page).
-- **Language & Paper Size**:
-  - Default **`lang: "id"`**, **`paper: "A4"`** (unless user prompt or custom concept asks for English `"en"` + `"letter"` US Letter!).
+## 3. Target Page Counts & Styles Pool
+- **Workbooks (`writing`, `reading`, `math`, `coloring`, `themed_bundle`)**: **18–24 pages** (Cover + Owner Page + progressive exercises + Certificate).
+- **Storybooks & Comic Storybooks (`storybook`, `comic_storybook`)**: **10–16 pages** (Cover + Owner Page + illustrated/comic pages + closing moral reflection/certificate).
+- **Rotated Art Styles**:
+  1. `Flat Kawaii Bold Outline`
+  2. `Soft Watercolor Storybook`
+  3. `Playful Paper-Cut Collage`
+  4. `Warm Crayon & Gouache`
+  5. `Clean Rounded Educational Sticker`

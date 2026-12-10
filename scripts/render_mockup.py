@@ -79,18 +79,31 @@ def add_page_shadow_and_rotate(
     bdr.rectangle([0, 0, target_w - 1, th - 1], outline=(203, 213, 225, 210), width=3)
 
     if spine_effect:
-        # Subtle book spine shadow + crease highlight along left binding edge
-        spine = Image.new("RGBA", (22, th), (0, 0, 0, 0))
+        # Realistic 3D hardcover book thickness: left curved spine + cream layered page edges right/bottom + sheen
+        spine = Image.new("RGBA", (26, th), (0, 0, 0, 0))
         sd = ImageDraw.Draw(spine)
-        for x in range(22):
-            if x < 6:
-                a = int(42 * (1 - x / 6))
-                sd.line([(x, 0), (x, th)], fill=(15, 23, 42, a))
-            elif 8 <= x <= 12:
-                sd.line([(x, 0), (x, th)], fill=(255, 255, 255, 70))
-            elif 13 <= x <= 17:
-                sd.line([(x, 0), (x, th)], fill=(15, 23, 42, 20))
+        for x in range(26):
+            if x < 7:
+                sd.line([(x, 0), (x, th)], fill=(15, 23, 42, int(68 * (1 - x / 7))))
+            elif 8 <= x <= 14:
+                sd.line([(x, 0), (x, th)], fill=(255, 255, 255, 115))
+            elif 15 <= x <= 22:
+                sd.line([(x, 0), (x, th)], fill=(15, 23, 42, 34))
         card = Image.alpha_composite(card, place_layer(card.size, spine, 0, 0))
+
+        # Extrude physical 3D book page block (18px thick right edge + 14px bottom block)
+        ext_r, ext_b = 20, 14
+        book3d = Image.new("RGBA", (target_w + ext_r, th + ext_b), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(book3d)
+        # Right paper block face with subtle page layers
+        bd.polygon([(target_w - 1, 8), (target_w + ext_r - 1, 16), (target_w + ext_r - 1, th + ext_b - 1), (target_w - 1, th)], fill=(244, 240, 232, 255), outline=(148, 163, 184, 255))
+        for px in range(4, ext_r - 3, 4):
+            bd.line([(target_w + px, 10 + int(px * 0.35)), (target_w + px, th + int(px * 0.5))], fill=(203, 213, 225, 210), width=1)
+        # Bottom paper block face
+        bd.polygon([(6, th - 1), (target_w - 1, th - 1), (target_w + ext_r - 1, th + ext_b - 1), (18, th + ext_b - 1)], fill=(226, 220, 210, 255), outline=(148, 163, 184, 255))
+        book3d.paste(card, (0, 0), card)
+        card = book3d
+        target_w, th = card.size
 
     # Create padded shadow canvas before rotation
     pad = shadow_blur * 2 + 40
@@ -120,6 +133,7 @@ def render_hero_mockup(
     age_text: str,
     bg_image: Path | None,
     theme: str,
+    lang: str = "id",
 ) -> None:
     doc = fitz.open(str(pdf_path))
     n = len(doc)
@@ -133,7 +147,6 @@ def render_hero_mockup(
     canvas_img = make_bright_studio_bg(w, h, bg_image, theme).convert("RGBA")
 
     cover_im = page_imgs[0]
-    # Pick 2 visually distinct inside pages (skip owner page if >= 4 pages)
     if n >= 5:
         left_im = page_imgs[min(2, n - 1)]
         right_im = page_imgs[min(max(3, n // 2), n - 1)]
@@ -144,45 +157,75 @@ def render_hero_mockup(
         left_im = cover_im
         right_im = cover_im
 
-    left_card, (lw, lh) = add_page_shadow_and_rotate(left_im, target_w=540, angle_deg=10.5, shadow_offset=(-12, 24), shadow_blur=22, shadow_alpha=72)
-    right_card, (rw, rh) = add_page_shadow_and_rotate(right_im, target_w=540, angle_deg=-10.5, shadow_offset=(14, 24), shadow_blur=22, shadow_alpha=72)
-    hero_card, (hw, hh) = add_page_shadow_and_rotate(cover_im, target_w=680, angle_deg=1.2, spine_effect=True, shadow_offset=(16, 30), shadow_blur=28, shadow_alpha=105)
+    is_land = cover_im.width > cover_im.height
+    side_w = 600 if is_land else 510
+    hero_w = 780 if is_land else 650
 
-    # Paste fanned left & right spreads behind hero cover
-    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, left_card, int(w * 0.24 - lw / 2), int(h * 0.54 - lh / 2)))
-    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, right_card, int(w * 0.76 - rw / 2), int(h * 0.54 - rh / 2)))
-    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, hero_card, int(w * 0.50 - hw / 2), int(h * 0.53 - hh / 2)))
+    left_card, (lw, lh) = add_page_shadow_and_rotate(left_im, target_w=side_w, angle_deg=9.5, shadow_offset=(-12, 24), shadow_blur=22, shadow_alpha=72)
+    right_card, (rw, rh) = add_page_shadow_and_rotate(right_im, target_w=side_w, angle_deg=-9.5, shadow_offset=(14, 24), shadow_blur=22, shadow_alpha=72)
+    hero_card, (hw, hh) = add_page_shadow_and_rotate(cover_im, target_w=hero_w, angle_deg=1.0, spine_effect=True, shadow_offset=(20, 32), shadow_blur=28, shadow_alpha=115)
 
-    # Crisp corner marketing pills (high contrast, clean vector UI)
+    hero_y = int(h * 0.49 - hh / 2)
+    hero_bot = hero_y + hh - 45
+
+    # Grounded studio desk horizon + realistic book standing contact shadow directly under base
+    if not bg_image:
+        tbl = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        td = ImageDraw.Draw(tbl)
+        desk_top = max(int(h * 0.62), hero_bot - 95)
+        td.rectangle([0, desk_top, w, h], fill=(238, 228, 214, 170))
+        td.line([(0, desk_top), (w, desk_top)], fill=(214, 199, 180, 215), width=3)
+        sh_rx = int(hero_w * 0.56)
+        td.ellipse([w // 2 - sh_rx, hero_bot - 14, w // 2 + sh_rx, hero_bot + 44], fill=(15, 23, 42, 68))
+        tbl = tbl.filter(ImageFilter.GaussianBlur(14))
+        canvas_img = Image.alpha_composite(canvas_img, tbl)
+
+    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, left_card, int(w * 0.23 - lw / 2), int(h * 0.50 - lh / 2)))
+    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, right_card, int(w * 0.77 - rw / 2), int(h * 0.50 - rh / 2)))
+    canvas_img = Image.alpha_composite(canvas_img, place_layer(canvas_img.size, hero_card, int(w * 0.50 - hw / 2), hero_y))
+
     draw = ImageDraw.Draw(canvas_img)
-    f_badge = load_ui_font("Fredoka-Bold.ttf", 34)
-    f_sub = load_ui_font("Nunito-Bold.ttf", 28)
+    f_badge = load_ui_font("Fredoka-Bold.ttf", 33)
+    f_sub = load_ui_font("Nunito-Bold.ttf", 27)
+    f_notice = load_ui_font("Fredoka-Bold.ttf", 26)
 
     # Top-left pages badge
     pill_l = badge_text.strip()
     bbox_l = draw.textbbox((0, 0), pill_l, font=f_badge)
     pw_l = (bbox_l[2] - bbox_l[0]) + 56
-    draw.rounded_rectangle([64, 52, 64 + pw_l, 122], radius=35, fill=(15, 23, 42, 235))
-    draw.text((64 + pw_l / 2, 87), pill_l, font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
+    draw.rounded_rectangle([64, 48, 64 + pw_l, 118], radius=35, fill=(15, 23, 42, 238))
+    draw.text((64 + pw_l / 2, 83), pill_l, font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
     # Top-right age & format badge
     pill_r = age_text.strip()
     bbox_r = draw.textbbox((0, 0), pill_r, font=f_badge)
     pw_r = (bbox_r[2] - bbox_r[0]) + 56
-    draw.rounded_rectangle([w - 64 - pw_r, 52, w - 64, 122], radius=35, fill=(249, 115, 22, 245))
-    draw.text((w - 64 - pw_r / 2, 87), pill_r, font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
+    draw.rounded_rectangle([w - 64 - pw_r, 48, w - 64, 118], radius=35, fill=(249, 115, 22, 245))
+    draw.text((w - 64 - pw_r / 2, 83), pill_r, font=f_badge, fill=(255, 255, 255, 255), anchor="mm")
 
-    # Subtle bottom ribbon label
+    # Mandatory Clear Digital Printable Notice Banner (NOT a physical book)
+    notice_txt = (
+        "DIGITAL PRINTABLE PRODUCT (PDF FILE)  •  PRINT AT HOME, NOT A PHYSICAL BOOK"
+        if str(lang).lower() == "en"
+        else "PRODUK DIGITAL PRINTABLE (FILE PDF)  •  BUKAN BUKU FISIK, SIAP PRINT SENDIRI"
+    )
+    bbox_n = draw.textbbox((0, 0), notice_txt, font=f_notice)
+    nw = (bbox_n[2] - bbox_n[0]) + 76
+    nx0 = (w - nw) // 2
+    draw.rounded_rectangle([nx0, h - 148, nx0 + nw, h - 92], radius=28, fill=(16, 185, 129, 245))
+    draw.text((w / 2, h - 120), notice_txt, font=f_notice, fill=(255, 255, 255, 255), anchor="mm")
+
+    # Subtle bottom title pill
     if title:
         bbox_t = draw.textbbox((0, 0), title, font=f_sub)
         tw = (bbox_t[2] - bbox_t[0]) + 72
         tx0 = (w - tw) // 2
-        draw.rounded_rectangle([tx0, h - 98, tx0 + tw, h - 38], radius=30, fill=(255, 255, 255, 242), outline=(203, 213, 225, 255), width=2)
-        draw.text((w / 2, h - 68), title, font=f_sub, fill=(30, 41, 59, 255), anchor="mm")
+        draw.rounded_rectangle([tx0, h - 78, tx0 + tw, h - 24], radius=27, fill=(255, 255, 255, 245), outline=(203, 213, 225, 255), width=2)
+        draw.text((w / 2, h - 51), title, font=f_sub, fill=(30, 41, 59, 255), anchor="mm")
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas_img.convert("RGB").save(out_path, "PNG")
-    print(f"[ok] Commercial hero mockup written: {out_path}")
+    print(f"[ok] Realistic 3D printable mockup written: {out_path}")
 
 
 def place_layer(canvas_size: tuple[int, int], layer: Image.Image, x: int, y: int) -> Image.Image:
@@ -235,24 +278,31 @@ def render_inside_preview(pdf_path: Path, out_path: Path, header_text: str, bg_i
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Render 3D fanned digital product mockup + inside pages preview.")
+    parser = argparse.ArgumentParser(description="Render realistic 3D digital printable mockup + inside pages preview.")
     parser.add_argument("pdf", help="Path to finished book .pdf")
     parser.add_argument("--out-dir", default="output", help="Output directory")
-    parser.add_argument("--title", default="Buku Aktivitas Anak PAUD", help="Short clean display title for bottom pill")
-    parser.add_argument("--badge", default="20+ HALAMAN • PDF SIAP CETAK", help="Top-left highlight badge")
-    parser.add_argument("--age", default="USIA 3–5 TAHUN", help="Top-right age/level badge")
-    parser.add_argument("--inside-header", default="Intip Isi Halaman Buku", help="Header for 6-page sneak peek")
+    parser.add_argument("--lang", choices=["id", "en"], default="id", help="Localization for default badges & printable notice")
+    parser.add_argument("--title", default=None, help="Short clean display title for bottom pill")
+    parser.add_argument("--badge", default=None, help="Top-left highlight badge")
+    parser.add_argument("--age", default=None, help="Top-right age/level badge")
+    parser.add_argument("--inside-header", default=None, help="Header for 6-page sneak peek")
     parser.add_argument("--bg-image", default=None, help="Optional bright tabletop background image")
     parser.add_argument("--theme", choices=["warm", "sage", "sky", "lavender"], default="warm")
     args = parser.parse_args()
+
+    is_en = args.lang == "en"
+    title = args.title or ("Preschool Activity Book • A4 Printable" if is_en else "Buku Aktivitas Anak PAUD • Siap Cetak A4")
+    badge = args.badge or ("20+ PAGES • PRINTABLE PDF" if is_en else "20+ HALAMAN • PDF SIAP CETAK")
+    age = args.age or ("AGES 3–5 YEARS" if is_en else "USIA 3–5 TAHUN")
+    inside_hdr = args.inside_header or ("Inside Book Summary Preview" if is_en else "Ringkasan Isi Halaman Buku")
 
     pdf_path = Path(args.pdf)
     slug = pdf_path.stem
     out_dir = Path(args.out_dir)
     bg_p = Path(args.bg_image) if args.bg_image else None
 
-    render_hero_mockup(pdf_path, out_dir / f"{slug}_thumbnail_mockup.png", args.title, args.badge, args.age, bg_p, args.theme)
-    render_inside_preview(pdf_path, out_dir / f"{slug}_inside_preview.png", args.inside_header, bg_p, args.theme)
+    render_hero_mockup(pdf_path, out_dir / f"{slug}_thumbnail_mockup.png", title, badge, age, bg_p, args.theme, lang=args.lang)
+    render_inside_preview(pdf_path, out_dir / f"{slug}_inside_preview.png", inside_hdr, bg_p, args.theme)
     return 0
 
 

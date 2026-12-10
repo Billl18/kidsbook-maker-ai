@@ -55,3 +55,12 @@
   - Page 13–14: Closing `story_page` moral reflection + `certificate` / reflection prompt!
 - **Story Text Pacing**: **Max 2–3 short natural sentences (18–35 words) per page**, rhythmic & fun to read aloud before bedtime.
 - **Fact Check Consistency**: Verify character names, colors, clothing, and object counts match cleanly across all story pages!
+
+### G. `comic_storybook` (Preschool Comic Panels + Speech Bubbles — LIGHTWEIGHT TEXT!)
+- Uses `"type": "comic_page"` inside `book_config.json` (best paired with `"paper": "A4", "orientation": "landscape"` or balanced portrait).
+- **KEEP TEXT BRIEF & PRESCHOOL-FRIENDLY** (NEVER wall-of-text comics!):
+  - Optional top `narration`: max **1 short sentence (6–14 words)** setting the scene.
+  - `panels`: **2–3 spacious panels per page** (max 4 on simple wordless/reaction spreads). Never cram tiny 6-panel pages!
+  - Inside each panel's artwork image: **ZERO embedded AI text!** Keep characters nicely expressive and well-spaced so bubbles have breathing room!
+  - In `bubbles` (`[{"text": "...", "x": 0.72, "y": 0.78, "tail": "bl"}]`): **max 1–2 speech bubbles per panel**, **3–7 words per bubble** (`"Look! A baby bird!"` / `"Tolong pegang embernya ya!"`), positioned near the top corner away from character faces!
+- **Mandatory `character_sheet.png`**: Attach the character sheet to EVERY panel image generation call so outfits, face, colors (and modest neat hijab if woman/girl figure) remain 100% identical across all comic frames!
