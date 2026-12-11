@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
 Commercial Digital Product Mockup Renderer for KidsBook Maker:
-Renders real PDF pages via PyMuPDF and composites:
-  1. <slug>_thumbnail_mockup.png (Hero 3D Cover + Fanned Inside Spreads + Realistic Shadows + Badges)
-  2. <slug>_inside_preview.png (3x2 Clean 'What's Inside' Page Showcase for Marketplace Listings)
+Renders real PDF pages via PyMuPDF and composites 3 storefront thumbnails:
+  1. 01_<slug>_cover.png (Full Sharp Front Cover for Storefront Display)
+  2. 02_<slug>_thumbnail_mockup.png (Hero 3D Cover + Fanned Inside Spreads + Realistic Shadows + Badges)
+  3. 03_<slug>_inside_preview.png (3x2 Clean 'What's Inside' Page Showcase for Marketplace Listings)
 """
 
 from __future__ import annotations
@@ -234,6 +235,20 @@ def place_layer(canvas_size: tuple[int, int], layer: Image.Image, x: int, y: int
     return blank
 
 
+def render_front_cover(pdf_path: Path, out_path: Path, dpi: int = 220) -> None:
+    """Render clean full-page front cover PNG (01_<slug>_cover.png) for storefront main display."""
+    doc = fitz.open(str(pdf_path))
+    if len(doc) == 0:
+        doc.close()
+        raise ValueError(f"PDF has 0 pages: {pdf_path}")
+    pix = doc[0].get_pixmap(dpi=dpi, alpha=False)
+    img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+    doc.close()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out_path, "PNG", optimize=True)
+    print(f"[ok] Front cover storefront PNG written: {out_path}")
+
+
 def render_inside_preview(pdf_path: Path, out_path: Path, header_text: str, bg_image: Path | None, theme: str) -> None:
     doc = fitz.open(str(pdf_path))
     n = len(doc)
@@ -301,8 +316,9 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     bg_p = Path(args.bg_image) if args.bg_image else None
 
-    render_hero_mockup(pdf_path, out_dir / f"{slug}_thumbnail_mockup.png", title, badge, age, bg_p, args.theme, lang=args.lang)
-    render_inside_preview(pdf_path, out_dir / f"{slug}_inside_preview.png", inside_hdr, bg_p, args.theme)
+    render_front_cover(pdf_path, out_dir / f"01_{slug}_cover.png")
+    render_hero_mockup(pdf_path, out_dir / f"02_{slug}_thumbnail_mockup.png", title, badge, age, bg_p, args.theme, lang=args.lang)
+    render_inside_preview(pdf_path, out_dir / f"03_{slug}_inside_preview.png", inside_hdr, bg_p, args.theme)
     return 0
 
 

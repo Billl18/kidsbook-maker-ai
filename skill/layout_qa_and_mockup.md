@@ -55,11 +55,12 @@ python3 scripts/render_mockup.py output/<slug>/<slug>.pdf \
 ```
 *(When `"lang": "en"`, pass `--lang en`, English title/badge/age e.g. `--badge "20+ PAGES • PRINTABLE PDF" --age "AGES 3–5" --inside-header "Inside Book Summary Preview"`! Optional `--bg-image work/mockup_bg.png`.)*
 
-This creates TWO commercial listing images directly from real PDF pages:
-1. `output/<slug>/<slug>_thumbnail_mockup.png` (Realistic 3D book volume with spine & layered page-edge thickness + studio tabletop shadow + fanned interior pages + clear **"DIGITAL PRINTABLE PRODUCT (FILE PDF) — PRINT AT HOME, NOT A PHYSICAL BOOK"** banner!)
-2. `output/<slug>/<slug>_inside_preview.png` (`3x2` book summary showcase of 6 interior pages)
+This creates THREE storefront listing images directly from real PDF pages (`01_` = main storefront cover!):
+1. `output/<slug>/01_<slug>_cover.png` (Sharp Full Front Cover for main storefront display — ensures buyers clearly see the actual cover!)
+2. `output/<slug>/02_<slug>_thumbnail_mockup.png` (Realistic 3D book volume with spine & layered page-edge thickness + studio tabletop shadow + fanned interior pages + clear **"DIGITAL PRINTABLE PRODUCT (FILE PDF) — PRINT AT HOME, NOT A PHYSICAL BOOK"** banner!)
+3. `output/<slug>/03_<slug>_inside_preview.png` (`3x2` book summary showcase of 6 interior pages)
 
-Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badges/printable notice, zero clipped title, and realistic 3D book shadows!
+Open **ALL THREE** thumbnails (`01_`..`03_`) with `read_file` to verify crisp front cover, high contrast, legible badges/printable notice, zero clipped title, and realistic 3D book shadows!
 
 ---
 
@@ -72,11 +73,11 @@ Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badg
    ```
    Enforces **EXACTLY 1 file** inside `File Asli/` (no outer wrapper folder when unzipped!):
    - `File Asli/<slug>.pdf` *(strictly 1 file only!)*
-   - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png` *(Book Summary + Realistic 3D Printable Mockup)*
+   - `Thumbnail/01_<slug>_cover.png`, `Thumbnail/02_<slug>_thumbnail_mockup.png`, & `Thumbnail/03_<slug>_inside_preview.png` *(3 thumbnails: Front Cover etalase + 3D Printable Mockup + Inside Summary)*
 4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Kamis, 10-12-2026`).
 5. **Create Comparison Image (`work/comparison_<slug>.png`)**:
    ```bash
-   python3 scripts/make_comparison.py --ref <work/style_ref.png_or_character_sheet.png_or_ref_image> --result output/<slug>/<slug>_inside_preview.png output/<slug>/<slug>_thumbnail_mockup.png --out work/comparison_<slug>.png
+   python3 scripts/make_comparison.py --ref <work/style_ref.png_or_character_sheet.png_or_ref_image> --result output/<slug>/01_<slug>_cover.png output/<slug>/03_<slug>_inside_preview.png --out work/comparison_<slug>.png
    ```
 6. **Upload `.zip` to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` in chat)*.
 7. **Send PDF & Display Comparison Image in Chat (Brief Text!)**: **MUST send `output/<slug>/<slug>.pdf` AND show `work/comparison_<slug>.png` directly in chat** so the user can preview the PDF immediately without unzipping and see `[Referensi Nano Banana | Hasil Buku AI]` at a glance, then reply simply **"Sudah beres."** (without long explanations!).
