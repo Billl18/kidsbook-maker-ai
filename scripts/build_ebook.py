@@ -102,6 +102,82 @@ def hex_c(h: str) -> colors.Color:
     return colors.HexColor(h)
 
 
+def resolve_asset_path(ref: str, assets: dict) -> Path | None:
+    if not ref:
+        return None
+    if ref in assets and "path" in assets[ref]:
+        return Path(assets[ref]["path"])
+    p = Path(ref)
+    if p.is_file():
+        return p
+    rp = ROOT / ref
+    return rp if rp.is_file() else None
+
+
+def draw_cover_bg_image(c: canvas.Canvas, img_path: Path, pw: float, ph: float, opacity: float = 1.0) -> None:
+    """Render background illustration cover-fitting full canvas with optional alpha wash."""
+    if not img_path.is_file():
+        return
+    with Image.open(img_path) as im:
+        im_rgb = im.convert("RGB")
+        iw, ih = im_rgb.size
+        if opacity < 0.99:
+            white = Image.new("RGB", (iw, ih), (255, 255, 255))
+            im_rgb = Image.blend(white, im_rgb, max(0.0, min(1.0, opacity)))
+        scale = max(pw / max(1, iw), ph / max(1, ih))
+        dw, dh = iw * scale, ih * scale
+        dx, dy = (pw - dw) / 2.0, (ph - dh) / 2.0
+        buf = io.BytesIO()
+        im_rgb.save(buf, format="JPEG", quality=88)
+        buf.seek(0)
+        c.drawImage(ImageReader(buf), dx, dy, width=dw, height=dh, preserveAspectRatio=True)
+
+
+def draw_bg_pattern(c: canvas.Canvas, pw: float, ph: float, pattern: str, color_hex: str) -> None:
+    if not pattern or pattern == "none":
+        return
+    c.saveState()
+    col = hex_c(color_hex)
+    if pattern == "dots":
+        c.setFillColor(col)
+        step = 34
+        for y in range(20, int(ph), step):
+            shift = (step // 2) if ((y // step) % 2 == 1) else 0
+            for x in range(20 + shift, int(pw), step):
+                c.circle(x, y, 2.5, stroke=0, fill=1)
+    elif pattern == "grid":
+        c.setStrokeColor(col)
+        c.setLineWidth(0.6)
+        step = 28
+        for x in range(0, int(pw), step):
+            c.line(x, 0, x, ph)
+        for y in range(0, int(ph), step):
+            c.line(0, y, pw, y)
+    elif pattern == "stars":
+        c.setFillColor(col)
+        step = 68
+        for y in range(34, int(ph), step):
+            shift = 34 if ((y // step) % 2 == 1) else 0
+            for x in range(34 + shift, int(pw), step):
+                p = c.beginPath()
+                for k in range(10):
+                    r = 6.5 if k % 2 == 0 else 2.8
+                    ang = math.radians(90 + k * 36)
+                    px, py = x + r * math.cos(ang), y + r * math.sin(ang)
+                    if k == 0:
+                        p.moveTo(px, py)
+                    else:
+                        p.lineTo(px, py)
+                p.close()
+                c.drawPath(p, stroke=0, fill=1)
+    elif pattern == "stripes":
+        c.setStrokeColor(col)
+        c.setLineWidth(4)
+        for x in range(-int(ph), int(pw + ph), 44):
+            c.line(x, 0, x + ph * 0.5, ph)
+    c.restoreState()
+
+
 def register_fonts() -> dict[str, str]:
     mapping = {
         "TitleFont": FONTS_DIR / "Fredoka-Bold.ttf",
@@ -126,6 +202,8 @@ def draw_fit_image(
     box_h: float,
     align_x: str = "center",
     align_y: str = "center",
+    opacity: float = 1.0,
+    lineart_bw: bool = False,
 ) -> tuple[float, float, float, float]:
     """Draw image preserving exact natural aspect ratio inside (box_x, box_y, box_w, box_h) with auto-300DPI cap."""
     p = Path(img_path)
@@ -141,7 +219,17 @@ def draw_fit_image(
             im = im.resize((max(1, int(round(iw * ratio))), max(1, int(round(ih * ratio)))), Image.Resampling.LANCZOS)
             iw, ih = im.size
 
+        if lineart_bw:
+            im = im.convert("L").convert("RGB")
+
         has_alpha = im.mode in ("RGBA", "LA") or ("transparency" in im.info)
+        if opacity < 0.99:
+            rgba = im.convert("RGBA")
+            r, g, b, a = rgba.split()
+            a = a.point(lambda v: int(v * max(0.0, min(1.0, opacity))))
+            im = Image.merge("RGBA", (r, g, b, a))
+            has_alpha = True
+
         buf = io.BytesIO()
         if not has_alpha and p.suffix.lower() in (".jpg", ".jpeg"):
             im.convert("RGB").save(buf, format="JPEG", quality=90, optimize=True)
@@ -341,38 +429,122 @@ def draw_trace_text(
     return draw_vector_dotted_text(c, tt_font, text, x, baseline_y, font_size, color_hex, solid_mode=solid_mode)
 
 
-def draw_page_chrome(c: canvas.Canvas, pw: float, ph: float, preset: dict, title: str, instruction: str, page_num: int, show_chrome: bool = True):
+def draw_page_chrome(
+    c: canvas.Canvas,
+    pw: float,
+    ph: float,
+    preset: dict,
+    title: str,
+    instruction: str,
+    page_num: int,
+    show_chrome: bool = True,
+    chrome_cfg: dict | None = None,
+    assets: dict | None = None,
+):
     c.saveState()
+    cfg = chrome_cfg or {}
     c.setFillColor(hex_c(preset["page_bg"]))
     c.rect(0, 0, pw, ph, stroke=0, fill=1)
 
+    bg_img_ref = cfg.get("bg_image")
+    if bg_img_ref:
+        bg_p = resolve_asset_path(bg_img_ref, assets or {})
+        if bg_p:
+            draw_cover_bg_image(c, bg_p, pw, ph, opacity=float(cfg.get("bg_opacity", 0.14)))
+
+    draw_bg_pattern(c, pw, ph, cfg.get("bg_pattern", ""), cfg.get("pattern_color", preset["card_bg"]))
+
     if show_chrome:
         m = 36
-        # Soft corner rounded frame
-        c.setStrokeColor(hex_c(preset["card_border"]))
-        c.setLineWidth(1.5)
-        c.roundRect(m, m, pw - 2 * m, ph - 2 * m, 14, stroke=1, fill=0)
+        frame_style = cfg.get("frame", "rounded")
+        if frame_style == "rounded":
+            c.setStrokeColor(hex_c(preset["card_border"]))
+            c.setLineWidth(1.5)
+            c.roundRect(m, m, pw - 2 * m, ph - 2 * m, 14, stroke=1, fill=0)
+        elif frame_style == "dashed":
+            c.setStrokeColor(hex_c(preset["card_border"]))
+            c.setLineWidth(2.0)
+            c.setDash([8, 5], 0)
+            c.roundRect(m, m, pw - 2 * m, ph - 2 * m, 18, stroke=1, fill=0)
+            c.setDash([], 0)
+        elif frame_style == "double":
+            c.setStrokeColor(hex_c(preset["card_border"]))
+            c.setLineWidth(1.8)
+            c.roundRect(m, m, pw - 2 * m, ph - 2 * m, 10, stroke=1, fill=0)
+            c.setStrokeColor(hex_c(preset["accent2"]))
+            c.setLineWidth(0.9)
+            c.roundRect(m + 5, m + 5, pw - 2 * (m + 5), ph - 2 * (m + 5), 7, stroke=1, fill=0)
+        elif frame_style == "accent_bars":
+            c.setFillColor(hex_c(preset["accent"]))
+            c.rect(0, ph - 12, pw, 12, stroke=0, fill=1)
+            c.setFillColor(hex_c(preset["accent2"]))
+            c.rect(0, 0, pw, 8, stroke=0, fill=1)
 
-        # Header banner
+        header_style = cfg.get("header_style", "banner")
         banner_h = 54
-        c.setFillColor(hex_c(preset["card_bg"]))
-        c.roundRect(m + 10, ph - m - banner_h - 10, pw - 2 * m - 20, banner_h, 10, stroke=0, fill=1)
+        if header_style == "banner":
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.roundRect(m + 10, ph - m - banner_h - 10, pw - 2 * m - 20, banner_h, 10, stroke=0, fill=1)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 20)
+            c.drawString(m + 24, ph - m - 36, title)
+            if instruction:
+                c.setFillColor(hex_c(preset["body"]))
+                c.setFont("BodyFont", 11.5)
+                c.drawString(m + 24, ph - m - 54, instruction)
+        elif header_style == "solid_ribbon":
+            c.setFillColor(hex_c(preset["accent"]))
+            c.roundRect(m + 10, ph - m - banner_h - 10, pw - 2 * m - 20, banner_h, 12, stroke=0, fill=1)
+            c.setFillColor(colors.white)
+            c.setFont("TitleFont", 20)
+            c.drawString(m + 24, ph - m - 36, title)
+            if instruction:
+                c.setFont("BodyBold", 11.5)
+                c.drawString(m + 24, ph - m - 54, instruction)
+        elif header_style == "pill":
+            pill_w = min(pw - 2 * m - 20, max(240.0, len(title) * 11.5 + 48))
+            c.setFillColor(hex_c(preset["accent"]))
+            c.roundRect(pw / 2 - pill_w / 2, ph - m - 42, pill_w, 32, 16, stroke=0, fill=1)
+            c.setFillColor(colors.white)
+            c.setFont("TitleFont", 18)
+            c.drawCentredString(pw / 2, ph - m - 32, title)
+            if instruction:
+                c.setFillColor(hex_c(preset["body"]))
+                c.setFont("BodyBold", 11.5)
+                c.drawCentredString(pw / 2, ph - m - 58, instruction)
+        elif header_style == "minimal_underline":
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 21)
+            c.drawString(m + 14, ph - m - 32, title)
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(2.5)
+            c.line(m + 14, ph - m - 39, pw - m - 14, ph - m - 39)
+            if instruction:
+                c.setFillColor(hex_c(preset["body"]))
+                c.setFont("BodyFont", 11.5)
+                c.drawString(m + 14, ph - m - 56, instruction)
 
-        c.setFillColor(hex_c(preset["title"]))
-        c.setFont("TitleFont", 20)
-        c.drawString(m + 24, ph - m - 36, title)
-
-        if instruction:
-            c.setFillColor(hex_c(preset["body"]))
-            c.setFont("BodyFont", 11.5)
-            c.drawString(m + 24, ph - m - 54, instruction)
-
-        # Footer page badge
-        c.setFillColor(hex_c(preset["accent"]))
-        c.circle(pw / 2, m - 4, 12, stroke=0, fill=1)
-        c.setFillColor(colors.white)
-        c.setFont("TitleFont", 10)
-        c.drawCentredString(pw / 2, m - 7.5, str(page_num))
+        badge_style = cfg.get("page_badge", "circle")
+        if badge_style == "circle":
+            c.setFillColor(hex_c(preset["accent"]))
+            c.circle(pw / 2, m - 4, 12, stroke=0, fill=1)
+            c.setFillColor(colors.white)
+            c.setFont("TitleFont", 10)
+            c.drawCentredString(pw / 2, m - 7.5, str(page_num))
+        elif badge_style == "pill":
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(1.5)
+            c.roundRect(pw / 2 - 22, m - 14, 44, 20, 10, stroke=1, fill=1)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 10)
+            c.drawCentredString(pw / 2, m - 7.5, str(page_num))
+        elif badge_style == "corner_tag":
+            c.setFillColor(hex_c(preset["accent2"]))
+            c.roundRect(pw - m - 38, m - 14, 34, 22, 6, stroke=0, fill=1)
+            c.setFillColor(colors.white)
+            c.setFont("TitleFont", 10)
+            c.drawCentredString(pw - m - 21, m - 6.5, str(page_num))
     c.restoreState()
 
 
@@ -431,7 +603,235 @@ def generate_solvable_maze(cols: int, rows: int, seed: int) -> list[list[dict]]:
     return grid
 
 
-def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict, page_num: int, assets: dict, tt_trace: TTFont, lang: str):
+def _draw_star_shape(c: canvas.Canvas, cx: float, cy: float, r_outer: float, r_inner: float | None = None, pts: int = 5, fill_hex: str | None = None, stroke_hex: str | None = None, sw: float = 1.5) -> None:
+    c.saveState()
+    ri = r_inner if r_inner is not None else r_outer * 0.45
+    p = c.beginPath()
+    for k in range(pts * 2):
+        r = r_outer if k % 2 == 0 else ri
+        ang = math.radians(90 + k * (180.0 / pts))
+        px = cx + r * math.cos(ang)
+        py = cy + r * math.sin(ang)
+        if k == 0:
+            p.moveTo(px, py)
+        else:
+            p.lineTo(px, py)
+    p.close()
+    if fill_hex:
+        c.setFillColor(hex_c(fill_hex))
+    if stroke_hex:
+        c.setStrokeColor(hex_c(stroke_hex))
+        c.setLineWidth(sw)
+    c.drawPath(p, stroke=1 if stroke_hex else 0, fill=1 if fill_hex else 0)
+    c.restoreState()
+
+
+def draw_elements(
+    c: canvas.Canvas,
+    elements: list[dict],
+    area_x: float,
+    area_y: float,
+    area_w: float,
+    area_h: float,
+    preset: dict,
+    assets: dict,
+    tt_trace: TTFont,
+) -> None:
+    """
+    Open composable PDF element renderer (unlimited creative layout control).
+    All normalized coords (nx, ny, nw, nh in 0.0..1.0) are TOP-DOWN relative to (area_x, area_y, area_w, area_h).
+    """
+    for el in elements:
+        kind = str(el.get("kind", "rect")).lower()
+        nx = float(el.get("nx", 0.0))
+        ny = float(el.get("ny", 0.0))
+        nw = float(el.get("nw", 0.2))
+        nh = float(el.get("nh", 0.2))
+        x = area_x + nx * area_w
+        w = nw * area_w
+        h = nh * area_h
+        # Convert top-down ny -> bottom-up ReportLab y
+        y_top = area_y + (1.0 - ny) * area_h
+        y_bot = y_top - h
+
+        if kind in ("rect", "card"):
+            c.saveState()
+            fill_col = el.get("fill")
+            stroke_col = el.get("stroke")
+            if fill_col:
+                c.setFillColor(hex_c(fill_col))
+            if stroke_col:
+                c.setStrokeColor(hex_c(stroke_col))
+                c.setLineWidth(float(el.get("stroke_width", 1.8)))
+            if el.get("dashed"):
+                c.setDash([6, 4], 0)
+            rad = float(el.get("radius", 14 if kind == "card" else 0))
+            if rad > 0:
+                c.roundRect(x, y_bot, w, h, rad, stroke=1 if stroke_col else 0, fill=1 if fill_col else 0)
+            else:
+                c.rect(x, y_bot, w, h, stroke=1 if stroke_col else 0, fill=1 if fill_col else 0)
+            c.restoreState()
+
+        elif kind == "circle":
+            c.saveState()
+            cx = area_x + float(el.get("cx_n", nx + nw * 0.5)) * area_w
+            cy = area_y + (1.0 - float(el.get("cy_n", ny + nh * 0.5))) * area_h
+            r = float(el.get("r", min(w, h) * 0.5))
+            if el.get("fill"):
+                c.setFillColor(hex_c(el["fill"]))
+            if el.get("stroke"):
+                c.setStrokeColor(hex_c(el["stroke"]))
+                c.setLineWidth(float(el.get("stroke_width", 1.8)))
+            if el.get("dashed"):
+                c.setDash([5, 4], 0)
+            c.circle(cx, cy, r, stroke=1 if el.get("stroke") else 0, fill=1 if el.get("fill") else 0)
+            c.restoreState()
+
+        elif kind == "star":
+            cx = area_x + float(el.get("cx_n", nx + nw * 0.5)) * area_w
+            cy = area_y + (1.0 - float(el.get("cy_n", ny + nh * 0.5))) * area_h
+            ro = float(el.get("r", min(w, h) * 0.5))
+            _draw_star_shape(
+                c, cx, cy, ro,
+                r_inner=el.get("r_inner"),
+                pts=int(el.get("points", 5)),
+                fill_hex=el.get("fill", preset["accent2"]),
+                stroke_hex=el.get("stroke"),
+                sw=float(el.get("stroke_width", 1.5)),
+            )
+
+        elif kind in ("line", "dashed_line"):
+            c.saveState()
+            x1 = area_x + float(el.get("x1_n", nx)) * area_w
+            y1 = area_y + (1.0 - float(el.get("y1_n", ny))) * area_h
+            x2 = area_x + float(el.get("x2_n", nx + nw)) * area_w
+            y2 = area_y + (1.0 - float(el.get("y2_n", ny))) * area_h
+            c.setStrokeColor(hex_c(el.get("color", preset["accent"])))
+            c.setLineWidth(float(el.get("width", 2.0)))
+            if kind == "dashed_line" or el.get("dash"):
+                c.setDash(el.get("dash", [6, 5]), 0)
+            c.line(x1, y1, x2, y2)
+            c.restoreState()
+
+        elif kind in ("text", "pill_text"):
+            c.saveState()
+            txt = str(el.get("text", ""))
+            fsize = float(el.get("size", 16))
+            fname = "TitleFont" if el.get("bold", False) else "BodyBold"
+            align = str(el.get("align", "center" if kind == "pill_text" else "left")).lower()
+            tcol = el.get("color", "#FFFFFF" if kind == "pill_text" else preset["title"])
+            if kind == "pill_text" or el.get("bg"):
+                c.setFillColor(hex_c(el.get("bg", preset["accent"])))
+                if el.get("stroke"):
+                    c.setStrokeColor(hex_c(el["stroke"]))
+                    c.setLineWidth(float(el.get("stroke_width", 1.5)))
+                c.roundRect(x, y_bot, w, h, float(el.get("radius", h * 0.45)), stroke=1 if el.get("stroke") else 0, fill=1)
+            lines = wrap_text_lines(txt, fname, fsize, max(40.0, w - 16))
+            line_gap = fsize * 1.32
+            c.setFillColor(hex_c(tcol))
+            c.setFont(fname, fsize)
+            if kind == "pill_text" or el.get("valign") == "middle":
+                sy = y_bot + h / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.34
+            else:
+                sy = y_top - fsize * 0.9
+            for li, ln in enumerate(lines):
+                yy = sy - li * line_gap
+                if align == "center":
+                    c.drawCentredString(x + w / 2, yy, ln)
+                elif align == "right":
+                    c.drawRightString(x + w - 8, yy, ln)
+                else:
+                    c.drawString(x + 8, yy, ln)
+            c.restoreState()
+
+        elif kind == "trace_text":
+            draw_trace_text(
+                c,
+                tt_trace,
+                str(el.get("text", "A")),
+                x,
+                y_bot,
+                float(el.get("size", 46)),
+                el.get("color", preset["trace_stroke"]),
+                trace_style=str(el.get("trace_style", preset.get("_trace_style", "single_line"))),
+                solid_mode=bool(el.get("solid", False)),
+            )
+
+        elif kind == "guide_3line":
+            draw_3line_handwriting_guide(
+                c,
+                x,
+                x + w,
+                y_bot,
+                float(el.get("cap_h", h * 0.72)),
+                el.get("color", preset["guide_line"]),
+            )
+
+        elif kind == "image":
+            ap = resolve_asset_path(el.get("asset") or el.get("path", ""), assets)
+            if ap:
+                draw_fit_image(
+                    c,
+                    ap,
+                    x,
+                    y_bot,
+                    w,
+                    h,
+                    lineart_bw=bool(el.get("bw", False)),
+                    opacity=float(el.get("opacity", 1.0)),
+                )
+
+        elif kind == "checkbox":
+            c.saveState()
+            sz = float(el.get("size", 22))
+            c.setFillColor(hex_c(el.get("fill", "#FFFFFF")))
+            c.setStrokeColor(hex_c(el.get("stroke", preset["accent"])))
+            c.setLineWidth(2.0)
+            if el.get("shape", "square") == "circle":
+                c.circle(x + sz / 2, y_top - sz / 2, sz / 2, stroke=1, fill=1)
+            else:
+                c.roundRect(x, y_top - sz, sz, sz, 4, stroke=1, fill=1)
+            if el.get("label"):
+                c.setFillColor(hex_c(preset["title"]))
+                c.setFont("BodyBold", float(el.get("size_text", 14)))
+                c.drawString(x + sz + 10, y_top - sz * 0.7, str(el["label"]))
+            c.restoreState()
+
+        elif kind == "number_badge":
+            c.saveState()
+            r = float(el.get("r", 15))
+            cx = area_x + float(el.get("cx_n", nx)) * area_w
+            cy = area_y + (1.0 - float(el.get("cy_n", ny))) * area_h
+            c.setFillColor(hex_c(el.get("fill", preset["accent"])))
+            c.circle(cx, cy, r, stroke=0, fill=1)
+            c.setFillColor(hex_c(el.get("color", "#FFFFFF")))
+            c.setFont("TitleFont", float(el.get("size", max(10, r * 0.9))))
+            c.drawCentredString(cx, cy - r * 0.35, str(el.get("text", "1")))
+            c.restoreState()
+
+        elif kind == "bubble":
+            c.saveState()
+            c.setFillColor(colors.white)
+            c.setStrokeColor(hex_c(el.get("stroke", "#1E293B")))
+            c.setLineWidth(2.0)
+            c.roundRect(x, y_bot, w, h, 14, stroke=1, fill=1)
+            lines = wrap_text_lines(str(el.get("text", "")), "BodyBold", float(el.get("size", 13)), max(40.0, w - 20))
+            c.setFillColor(hex_c("#0F172A"))
+            c.setFont("BodyBold", float(el.get("size", 13)))
+            lg = float(el.get("size", 13)) * 1.3
+            sy = y_bot + h / 2 + (len(lines) - 1) * lg / 2 - 4
+            for li, ln in enumerate(lines):
+                c.drawCentredString(x + w / 2, sy - li * lg, ln)
+            c.restoreState()
+
+
+def render_page(c: canvas.Canvas, pw: float, ph: float, base_preset: dict, page: dict, page_num: int, assets: dict, tt_trace: TTFont, lang: str, book_chrome: dict | None = None):
+    preset = dict(base_preset)
+    if isinstance(page.get("palette"), dict):
+        preset.update(page["palette"])
+    chrome_cfg = dict(book_chrome or {})
+    if isinstance(page.get("chrome"), dict):
+        chrome_cfg.update(page["chrome"])
     ptype = page["type"]
     m = 36
 
@@ -440,60 +840,85 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         c.setFillColor(hex_c(preset["cover_bg"]))
         c.rect(0, 0, pw, ph, stroke=0, fill=1)
 
-        # Decorative top arc & white card frame
-        c.setFillColor(hex_c(preset["accent"]))
-        c.circle(pw * 0.15, ph * 0.92, 90, stroke=0, fill=1)
-        c.setFillColor(hex_c(preset["accent2"]))
-        c.circle(pw * 0.88, ph * 0.88, 70, stroke=0, fill=1)
+        if page.get("bg_image"):
+            bg_p = resolve_asset_path(page["bg_image"], assets)
+            if bg_p:
+                draw_cover_bg_image(c, bg_p, pw, ph, opacity=float(page.get("bg_opacity", 1.0)))
+        if page.get("bg_pattern"):
+            draw_bg_pattern(c, pw, ph, page["bg_pattern"], page.get("pattern_color", preset["card_bg"]))
 
-        card_m = 42
-        c.setFillColor(colors.white)
-        c.setStrokeColor(hex_c(preset["accent"]))
-        c.setLineWidth(4)
-        c.roundRect(card_m, card_m, pw - 2 * card_m, ph - 2 * card_m, 26, stroke=1, fill=1)
-
-        # Universal top pill inside PDF cover (NO PAUD/TK/age brackets inside book pages!)
-        age_txt = page.get("age_badge", "Edisi Belajar & Kreatif" if lang == "id" else "Learn & Create Series")
-        if age_txt:
+        # If AI supplies full custom cover elements & cover_card=False, unlock 100% custom cover layout!
+        use_card = page.get("cover_card", True)
+        if use_card:
             c.setFillColor(hex_c(preset["accent"]))
-            pill_w = max(170, len(age_txt) * 8.2 + 28)
-            c.roundRect(pw / 2 - pill_w / 2, ph - 106, pill_w, 32, 16, stroke=0, fill=1)
+            c.circle(pw * 0.15, ph * 0.92, 90, stroke=0, fill=1)
+            c.setFillColor(hex_c(preset["accent2"]))
+            c.circle(pw * 0.88, ph * 0.88, 70, stroke=0, fill=1)
+
+            card_m = 42
             c.setFillColor(colors.white)
-            c.setFont("TitleFont", 14)
-            c.drawCentredString(pw / 2, ph - 95, age_txt)
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(4)
+            c.roundRect(card_m, card_m, pw - 2 * card_m, ph - 2 * card_m, 26, stroke=1, fill=1)
 
-        # Cover title (auto-wrap)
-        title_txt = page.get("title", "Buku Pintar Anak")
-        title_lines = wrap_text_lines(title_txt, "TitleFont", 38, pw - 140)
-        ty = ph - 160
-        c.setFillColor(hex_c(preset["title"]))
-        c.setFont("TitleFont", 38)
-        for ln in title_lines[:2]:
-            c.drawCentredString(pw / 2, ty, ln)
-            ty -= 46
+        if not page.get("elements"):
+            age_txt = page.get("age_badge", "Edisi Belajar & Kreatif" if lang == "id" else "Learn & Create Series")
+            if age_txt:
+                c.setFillColor(hex_c(preset["accent"]))
+                pill_w = max(170, len(age_txt) * 8.2 + 28)
+                c.roundRect(pw / 2 - pill_w / 2, ph - 106, pill_w, 32, 16, stroke=0, fill=1)
+                c.setFillColor(colors.white)
+                c.setFont("TitleFont", 14)
+                c.drawCentredString(pw / 2, ph - 95, age_txt)
 
-        if page.get("subtitle"):
-            c.setFillColor(hex_c(preset["body"]))
-            c.setFont("BodyBold", 17)
-            c.drawCentredString(pw / 2, ty - 4, page["subtitle"])
+            title_txt = page.get("title", "Buku Pintar Anak")
+            tbox = page.get("title_box")
+            if tbox:
+                c.setFillColor(hex_c(tbox.get("bg", "#FFFFFF")))
+                c.setStrokeColor(hex_c(tbox.get("stroke", preset["accent"])))
+                c.setLineWidth(3)
+                c.roundRect(pw * float(tbox.get("nx", 0.1)), ph * (1.0 - float(tbox.get("ny", 0.08)) - float(tbox.get("nh", 0.18))), pw * float(tbox.get("nw", 0.8)), ph * float(tbox.get("nh", 0.18)), 20, stroke=1, fill=1)
+            title_lines = wrap_text_lines(title_txt, "TitleFont", 38, pw - 140)
+            ty = ph * (1.0 - float(page.get("title_y_pct", 0.19)))
+            c.setFillColor(hex_c(page.get("title_color", preset["title"])))
+            c.setFont("TitleFont", 38)
+            for ln in title_lines[:2]:
+                c.drawCentredString(pw / 2, ty, ln)
+                ty -= 46
 
-        # Hero illustration
-        hero_key = page.get("hero_asset")
-        if hero_key and hero_key in assets:
-            draw_fit_image(c, assets[hero_key]["path"], 90, 125, pw - 180, ph - 390)
+            if page.get("subtitle"):
+                c.setFillColor(hex_c(page.get("subtitle_color", preset["body"])))
+                c.setFont("BodyBold", 17)
+                c.drawCentredString(pw / 2, ty - 4, page["subtitle"])
 
-        # Bottom series footer pill (universal, NO PAUD/TK/Preschool tag inside book)
-        footer = page.get("footer", "Seri Aktivitas Belajar Kreatif" if lang == "id" else "Creative Learning Activity Series")
-        c.setFillColor(hex_c(preset["card_bg"]))
-        c.roundRect(80, 62, pw - 160, 38, 19, stroke=0, fill=1)
-        c.setFillColor(hex_c(preset["accent2"]))
-        c.setFont("BodyBold", 14)
-        c.drawCentredString(pw / 2, 76, footer)
+            hero_key = page.get("hero_asset")
+            if hero_key and hero_key in assets:
+                draw_fit_image(c, assets[hero_key]["path"], 90, 125, pw - 180, ph - 390)
+
+            for st in page.get("stickers", []):
+                sp = resolve_asset_path(st.get("asset", ""), assets)
+                if sp:
+                    sx = float(st.get("nx", 0.1)) * pw
+                    sw = float(st.get("nw", 0.16)) * pw
+                    sh = float(st.get("nh", 0.14)) * ph
+                    sy = ph * (1.0 - float(st.get("ny", 0.5))) - sh
+                    draw_fit_image(c, sp, sx, sy, sw, sh)
+
+            footer = page.get("footer", "Seri Aktivitas Belajar Kreatif" if lang == "id" else "Creative Learning Activity Series")
+            if footer:
+                c.setFillColor(hex_c(preset["card_bg"]))
+                c.roundRect(80, 62, pw - 160, 38, 19, stroke=0, fill=1)
+                c.setFillColor(hex_c(preset["accent2"]))
+                c.setFont("BodyBold", 14)
+                c.drawCentredString(pw / 2, 76, footer)
+        else:
+            draw_elements(c, page["elements"], 0.0, 0.0, pw, ph, preset, assets, tt_trace)
+
         c.restoreState()
         return
 
     if ptype == "owner_page":
-        draw_page_chrome(c, pw, ph, preset, page.get("title", "Milikku!" if lang == "id" else "This Book Belongs To"), "", page_num)
+        draw_page_chrome(c, pw, ph, preset, page.get("title", "Milikku!" if lang == "id" else "This Book Belongs To"), "", page_num, chrome_cfg=chrome_cfg, assets=assets)
         c.setFillColor(hex_c(preset["card_bg"]))
         c.setStrokeColor(hex_c(preset["card_border"]))
         c.setLineWidth(2)
@@ -523,11 +948,19 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
                 draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - 110, 95, 220, 200)
         return
 
-    draw_page_chrome(c, pw, ph, preset, page.get("title", ""), page.get("instruction", ""), page_num)
+    draw_page_chrome(
+        c, pw, ph, preset, page.get("title", ""), page.get("instruction", ""), page_num,
+        show_chrome=bool(page.get("show_chrome", chrome_cfg.get("show_chrome", True))),
+        chrome_cfg=chrome_cfg,
+        assets=assets,
+    )
     content_top = ph - m - 82
     content_bot = m + 36
     content_w = pw - 2 * m - 36
     left_x = m + 18
+
+    if isinstance(page.get("decorations"), list):
+        draw_elements(c, page["decorations"], left_x, content_bot, content_w, content_top - content_bot, preset, assets, tt_trace)
 
     if ptype == "tracing_lines":
         items = page.get("lines", ["straight", "wave", "zigzag", "bumps", "arch"])
@@ -907,18 +1340,45 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         ak = page.get("asset")
         story_txt = page.get("text", "")
         fsize = float(page.get("font_size", 18))
-        if pw > ph:
-            # Landscape side-by-side storybook spread
+        layout_mode = str(page.get("layout", "split")).lower()
+        ch = content_top - content_bot
+
+        if layout_mode == "full_scene" and ak and ak in assets:
+            # Full illustrated scene across safe zone + floating readable story caption card
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.setStrokeColor(hex_c(preset["card_border"]))
+            c.setLineWidth(2)
+            c.roundRect(left_x, content_bot, content_w, ch, 18, stroke=1, fill=1)
+            draw_fit_image(c, assets[ak]["path"], left_x + 8, content_bot + 8, content_w - 16, ch - 16)
+            if story_txt:
+                card_h = min(130.0, ch * 0.28)
+                card_y = (content_top - card_h - 14) if page.get("caption_pos") == "top" else (content_bot + 14)
+                c.saveState()
+                c.setFillColor(colors.Color(1, 1, 1, alpha=0.92))
+                c.setStrokeColor(hex_c(preset["accent"]))
+                c.setLineWidth(2)
+                c.roundRect(left_x + 18, card_y, content_w - 36, card_h, 14, stroke=1, fill=1)
+                lines = wrap_text_lines(story_txt, "BodyBold", fsize, content_w - 72)
+                lg = fsize * 1.38
+                sy = card_y + card_h / 2 + (len(lines) - 1) * lg / 2 - fsize * 0.3
+                c.setFillColor(hex_c(preset["title"]))
+                c.setFont("BodyBold", fsize)
+                for i, ln in enumerate(lines):
+                    c.drawCentredString(left_x + content_w / 2, sy - i * lg, ln)
+                c.restoreState()
+        elif pw > ph:
+            # Landscape spread (supports alternating left/right automatically!)
+            flip = (layout_mode == "alternating" and page_num % 2 == 0)
             art_w = content_w * 0.58
             txt_w = content_w * 0.38
-            ch = content_top - content_bot
+            art_x = (left_x + txt_w + content_w * 0.04) if flip else left_x
+            tx0 = left_x if flip else (left_x + art_w + content_w * 0.04)
             if ak and ak in assets:
                 c.setFillColor(hex_c(preset["card_bg"]))
                 c.setStrokeColor(hex_c(preset["card_border"]))
                 c.setLineWidth(2)
-                c.roundRect(left_x, content_bot, art_w, ch, 18, stroke=1, fill=1)
-                draw_fit_image(c, assets[ak]["path"], left_x + 12, content_bot + 12, art_w - 24, ch - 24)
-            tx0 = left_x + art_w + content_w * 0.04
+                c.roundRect(art_x, content_bot, art_w, ch, 18, stroke=1, fill=1)
+                draw_fit_image(c, assets[ak]["path"], art_x + 12, content_bot + 12, art_w - 24, ch - 24)
             c.setFillColor(colors.white)
             c.setStrokeColor(hex_c(preset["accent"]))
             c.setLineWidth(2)
@@ -931,24 +1391,27 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             for i, ln in enumerate(lines):
                 c.drawCentredString(tx0 + txt_w / 2, start_y - i * line_gap, ln)
         else:
-            # Portrait top illustration + spacious bottom story card
-            art_h = (content_top - content_bot) * 0.65
-            txt_h = (content_top - content_bot) * 0.31
+            # Portrait spread (supports alternating top/bottom automatically!)
+            flip = (layout_mode == "alternating" and page_num % 2 == 0)
+            art_h = ch * 0.65
+            txt_h = ch * 0.31
+            art_y = content_bot if flip else (content_top - art_h)
+            txt_y = (content_top - txt_h) if flip else content_bot
             if ak and ak in assets:
                 c.setFillColor(hex_c(preset["card_bg"]))
                 c.setStrokeColor(hex_c(preset["card_border"]))
                 c.setLineWidth(2)
-                c.roundRect(left_x, content_top - art_h, content_w, art_h, 18, stroke=1, fill=1)
-                draw_fit_image(c, assets[ak]["path"], left_x + 12, content_top - art_h + 12, content_w - 24, art_h - 24)
+                c.roundRect(left_x, art_y, content_w, art_h, 18, stroke=1, fill=1)
+                draw_fit_image(c, assets[ak]["path"], left_x + 12, art_y + 12, content_w - 24, art_h - 24)
 
             c.setFillColor(colors.white)
             c.setStrokeColor(hex_c(preset["accent"]))
             c.setLineWidth(2)
-            c.roundRect(left_x, content_bot, content_w, txt_h, 16, stroke=1, fill=1)
+            c.roundRect(left_x, txt_y, content_w, txt_h, 16, stroke=1, fill=1)
 
             lines = wrap_text_lines(story_txt, "BodyBold", fsize, content_w - 48)
             line_gap = fsize * 1.45
-            start_y = content_bot + txt_h / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.3
+            start_y = txt_y + txt_h / 2 + (len(lines) - 1) * line_gap / 2 - fsize * 0.3
             c.setFillColor(hex_c(preset["title"]))
             c.setFont("BodyBold", fsize)
             for i, ln in enumerate(lines):
@@ -1082,6 +1545,225 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             c.roundRect(px0, py0, w_this, pan_h, 14, stroke=1, fill=0)
         c.restoreState()
 
+    elif ptype == "odd_one_out":
+        # Clear 4-card-per-row activity: 3 matching + 1 odd one out!
+        rows = page.get("rows", [])
+        n_rows = len(rows)
+        row_h = (content_top - content_bot - 14 * max(0, n_rows - 1)) / max(1, n_rows)
+        for ri, row in enumerate(rows):
+            ry = content_top - (ri + 1) * row_h - ri * 14
+            row_items = row.get("items", [])
+            n_cols = max(1, len(row_items))
+            gap = 12
+            cw = (content_w - gap * (n_cols - 1)) / n_cols
+            for ci, item_key in enumerate(row_items):
+                cx0 = left_x + ci * (cw + gap)
+                c.setFillColor(hex_c(preset["card_bg"]))
+                c.setStrokeColor(hex_c(preset["card_border"]))
+                c.setLineWidth(1.6)
+                c.roundRect(cx0, ry, cw, row_h, 14, stroke=1, fill=1)
+                ap = resolve_asset_path(item_key, assets)
+                if ap:
+                    draw_fit_image(c, ap, cx0 + 10, ry + 10, cw - 20, row_h - 20)
+
+    elif ptype == "dot_to_dot":
+        # Numbered connect-the-dots 1..N activity + optional tiny goal preview in corner
+        pts = page.get("points", [])
+        box_h = content_top - content_bot
+        c.setFillColor(colors.white)
+        c.setStrokeColor(hex_c(preset["card_border"]))
+        c.setLineWidth(1.8)
+        c.roundRect(left_x, content_bot, content_w, box_h, 16, stroke=1, fill=1)
+
+        pad_x, pad_y = 48, 44
+        uw, uh = content_w - 2 * pad_x, box_h - 2 * pad_y
+        abs_pts = [(left_x + pad_x + float(p[0]) * uw, content_bot + pad_y + (1.0 - float(p[1])) * uh) for p in pts]
+        if page.get("guide_dashed", True) and len(abs_pts) > 1:
+            c.saveState()
+            c.setStrokeColor(hex_c(preset["guide_line"]))
+            c.setLineWidth(1.2)
+            c.setDash([3, 5], 0)
+            p_line = c.beginPath()
+            p_line.moveTo(*abs_pts[0])
+            for pt in abs_pts[1:]:
+                p_line.lineTo(*pt)
+            if page.get("closed", True):
+                p_line.close()
+            c.drawPath(p_line, stroke=1, fill=0)
+            c.restoreState()
+
+        for di, (dx, dy) in enumerate(abs_pts, start=1):
+            c.setFillColor(hex_c(preset["accent"] if di == 1 else preset["title"]))
+            c.circle(dx, dy, 4.5, stroke=0, fill=1)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("BodyBold", 11)
+            c.drawString(dx + 7, dy + 4, str(di))
+
+        if page.get("hint_asset"):
+            hp = resolve_asset_path(page["hint_asset"], assets)
+            if hp:
+                c.setFillColor(hex_c(preset["card_bg"]))
+                c.setStrokeColor(hex_c(preset["accent2"]))
+                c.roundRect(left_x + content_w - 102, content_bot + 10, 90, 90, 12, stroke=1, fill=1)
+                draw_fit_image(c, hp, left_x + content_w - 94, content_bot + 18, 74, 74)
+
+    elif ptype == "word_search_kids":
+        # Deterministic solvable NxN letter grid + clear target word cards
+        words = [str(w).strip().upper() for w in page.get("words", []) if str(w).strip()]
+        gsize = max(5, min(10, int(page.get("grid_size", 6))))
+        seed = int(page.get("seed", page_num * 31 + 7))
+        rng = random.Random(seed)
+        grid = [["" for _ in range(gsize)] for _ in range(gsize)]
+        for w in words:
+            if len(w) > gsize:
+                continue
+            placed = False
+            for _ in range(80):
+                horiz = rng.choice([True, False])
+                if horiz:
+                    r0 = rng.randrange(gsize)
+                    c0 = rng.randrange(gsize - len(w) + 1)
+                    if all(grid[r0][c0 + k] in ("", ch) for k, ch in enumerate(w)):
+                        for k, ch in enumerate(w):
+                            grid[r0][c0 + k] = ch
+                        placed = True
+                        break
+                else:
+                    r0 = rng.randrange(gsize - len(w) + 1)
+                    c0 = rng.randrange(gsize)
+                    if all(grid[r0 + k][c0] in ("", ch) for k, ch in enumerate(w)):
+                        for k, ch in enumerate(w):
+                            grid[r0 + k][c0] = ch
+                        placed = True
+                        break
+            if not placed:
+                raise ValueError(f"Word '{w}' could not fit in {gsize}x{gsize} word_search_kids grid")
+        for r in range(gsize):
+            for col in range(gsize):
+                if not grid[r][col]:
+                    grid[r][col] = rng.choice("ABCDEFGHIJKLMNPQRSTUVWY")
+
+        ch_h = content_top - content_bot
+        if pw > ph:
+            box_sz = min(ch_h - 10, content_w * 0.56)
+            gx0 = left_x
+            gy0 = content_bot + (ch_h - box_sz) / 2
+            wx0 = left_x + box_sz + 24
+            ww = content_w - box_sz - 24
+            wy_top = content_top - 10
+        else:
+            box_sz = min(content_w * 0.86, ch_h * 0.62)
+            gx0 = left_x + (content_w - box_sz) / 2
+            gy0 = content_top - box_sz - 10
+            wx0 = left_x
+            ww = content_w
+            wy_top = gy0 - 20
+
+        cell = box_sz / gsize
+        for r in range(gsize):
+            for col in range(gsize):
+                cx = gx0 + col * cell
+                cy = gy0 + (gsize - 1 - r) * cell
+                c.setFillColor(colors.white)
+                c.setStrokeColor(hex_c(preset["card_border"]))
+                c.setLineWidth(1.4)
+                c.roundRect(cx + 2, cy + 2, cell - 4, cell - 4, 6, stroke=1, fill=1)
+                c.setFillColor(hex_c(preset["title"]))
+                c.setFont("TitleFont", min(24.0, cell * 0.52))
+                c.drawCentredString(cx + cell / 2, cy + cell * 0.30, grid[r][col])
+
+        word_assets = page.get("word_assets", {})
+        cols_w = 2 if (ww > 280 and len(words) > 3) else 1
+        col_ww = (ww - 12 * (cols_w - 1)) / cols_w
+        for wi, wtxt in enumerate(words):
+            rr, cc = divmod(wi, cols_w)
+            px = wx0 + cc * (col_ww + 12)
+            py = wy_top - (rr + 1) * 44 - rr * 8
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.setStrokeColor(hex_c(preset["accent2"]))
+            c.setLineWidth(1.3)
+            c.roundRect(px, py, col_ww, 40, 10, stroke=1, fill=1)
+            ak_w = word_assets.get(wtxt) or word_assets.get(wtxt.lower())
+            ap_w = resolve_asset_path(ak_w, assets) if ak_w else None
+            if ap_w:
+                draw_fit_image(c, ap_w, px + 8, py + 4, 32, 32)
+            c.setFillColor(hex_c(preset["title"]))
+            c.setFont("TitleFont", 15)
+            c.drawString(px + (48 if ap_w else 14), py + 13, wtxt)
+
+    elif ptype == "cut_and_paste":
+        # Clear top target zones + bottom dashed cut-out tray separated by scissor line
+        targets = page.get("targets", [])
+        cutouts = page.get("cutouts", [])
+        split_y = content_bot + (content_top - content_bot) * 0.35
+
+        # Top target slots
+        top_h = content_top - split_y - 24
+        nt = max(1, len(targets))
+        t_cols = min(3, nt)
+        t_rows = math.ceil(nt / t_cols)
+        t_cw = (content_w - 14 * (t_cols - 1)) / t_cols
+        t_ch = (top_h - 14 * max(0, t_rows - 1)) / t_rows
+        for ti, tgt in enumerate(targets):
+            rr, cc = divmod(ti, t_cols)
+            tx = left_x + cc * (t_cw + 14)
+            ty = content_top - (rr + 1) * t_ch - rr * 14
+            c.setFillColor(hex_c(preset["card_bg"]))
+            c.setStrokeColor(hex_c(preset["accent"]))
+            c.setLineWidth(1.8)
+            c.roundRect(tx, ty, t_cw, t_ch, 14, stroke=1, fill=1)
+            if tgt.get("label"):
+                c.setFillColor(hex_c(preset["title"]))
+                c.setFont("TitleFont", 14)
+                c.drawCentredString(tx + t_cw / 2, ty + 14, str(tgt["label"]))
+            if tgt.get("hint_asset"):
+                ap_h = resolve_asset_path(tgt["hint_asset"], assets)
+                if ap_h:
+                    draw_fit_image(c, ap_h, tx + 16, ty + 34, t_cw - 32, t_ch - 48, opacity=0.22)
+
+        # Clear cut-here divider
+        c.saveState()
+        c.setStrokeColor(hex_c(preset["accent2"]))
+        c.setLineWidth(1.6)
+        c.setDash([8, 6], 0)
+        c.line(left_x, split_y, left_x + content_w, split_y)
+        c.setDash([], 0)
+        cut_lbl = "GUNTING DI SINI" if lang == "id" else "CUT HERE"
+        c.setFillColor(hex_c(preset["page_bg"]))
+        c.rect(pw / 2 - 58, split_y - 8, 116, 16, stroke=0, fill=1)
+        c.setFillColor(hex_c(preset["accent2"]))
+        c.setFont("TitleFont", 9.5)
+        c.drawCentredString(pw / 2, split_y - 3, cut_lbl)
+        c.restoreState()
+
+        # Bottom cutout cards
+        nc = max(1, len(cutouts))
+        c_gap = 12
+        c_w = (content_w - c_gap * (nc - 1)) / nc
+        c_h = split_y - content_bot - 16
+        for ci, cut in enumerate(cutouts):
+            cx = left_x + ci * (c_w + c_gap)
+            cy = content_bot + 4
+            c.saveState()
+            c.setFillColor(colors.white)
+            c.setStrokeColor(hex_c(preset["title"]))
+            c.setLineWidth(1.6)
+            c.setDash([5, 4], 0)
+            c.roundRect(cx, cy, c_w, c_h, 12, stroke=1, fill=1)
+            c.restoreState()
+            if cut.get("asset"):
+                ap_c = resolve_asset_path(cut["asset"], assets)
+                if ap_c:
+                    draw_fit_image(c, ap_c, cx + 10, cy + 28, c_w - 20, max(30, c_h - 38))
+            if cut.get("label"):
+                c.setFillColor(hex_c(preset["title"]))
+                c.setFont("BodyBold", 12)
+                c.drawCentredString(cx + c_w / 2, cy + 10, str(cut["label"]))
+
+    elif ptype == "freeform":
+        # Open unlimited composable layout page driven by `elements`
+        draw_elements(c, page.get("elements", []), left_x, content_bot, content_w, content_top - content_bot, preset, assets, tt_trace)
+
     elif ptype == "certificate":
         c.setFillColor(hex_c(preset["card_bg"]))
         c.setStrokeColor(hex_c(preset["accent"]))
@@ -1116,6 +1798,10 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             aw = 170 if is_land_cert else 200
             ay = content_bot + 30 if is_land_cert else content_bot + 50
             draw_fit_image(c, assets[page["asset"]]["path"], pw / 2 - aw / 2, ay, aw, ah)
+
+    # Optional composable element overlay on ANY page type!
+    if ptype not in ("cover", "freeform") and isinstance(page.get("elements"), list):
+        draw_elements(c, page["elements"], left_x, content_bot, content_w, content_top - content_bot, preset, assets, tt_trace)
 
 
 def render_qa_contact_sheets(pdf_path: Path, out_dir: Path, slug: str, is_landscape: bool = False) -> list[Path]:
@@ -1163,7 +1849,10 @@ def build_ebook(config_path: Path) -> Path:
 
     preset_name = cfg.get("preset", "sunny_pastel")
     preset = dict(PRESETS.get(preset_name, PRESETS["sunny_pastel"]))
+    if isinstance(cfg.get("palette"), dict):
+        preset.update(cfg["palette"])
     preset["_trace_style"] = cfg.get("trace_style", "single_line")
+    book_chrome = cfg.get("chrome", {})
 
     manifest_path = Path(cfg["assets_manifest"]) if "assets_manifest" in cfg else None
     assets = json.loads(manifest_path.read_text(encoding="utf-8-sig")) if (manifest_path and manifest_path.is_file()) else {}
@@ -1183,7 +1872,7 @@ def build_ebook(config_path: Path) -> Path:
         raise ValueError("book_config.json has empty 'pages' list.")
 
     for idx, page in enumerate(pages, start=1):
-        render_page(c, pw, ph, preset, page, idx, assets, tt_trace, lang)
+        render_page(c, pw, ph, preset, page, idx, assets, tt_trace, lang, book_chrome=book_chrome)
         c.showPage()
     c.save()
     # Built-in lossless PDF compression & stream cleanup (eliminates external optimize_pdf.py steps)

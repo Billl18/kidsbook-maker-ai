@@ -41,7 +41,8 @@
        - `comic_storybook`: prefer **`A4` landscape** (`"orientation": "landscape"`) for roomy comic strips, OR portrait occasionally.
        - `storybook` & `focus_coloring`: alternate cleanly between `A4` portrait & landscape.
        - `focus_writing`, `focus_reading`, `focus_math`, `themed_bundle`: prefer `A4` portrait (with occasional `landscape` variety!).
-     - Vary `preset` (`sunny_pastel`, `botanical_sage`, `ocean_playful`, `berry_storybook`, `ink_saver_clean`), `ArtStyle`, `Age` (`2-3`, `3-4`, `4-6`), and `Topic` — NEVER repeating any topic from those 15–25 `MESIN_` records!
+     - Vary `palette` freely with custom hex colors (`page_bg`, `accent`, `accent2`, `card_bg`, `card_border`, `title`, `body`, `cover_bg` — NEVER stay locked to fixed presets!), vary cover art (`bg_image`, `stickers`, `elements`, `cover_card`), vary `chrome` (`frame`, `header_style`, `bg_pattern`, `bg_image`), & vary `ArtStyle`, `Age`, & `Topic` — NEVER repeating layouts or visuals from those `6–10` `MESIN_*.png` files!
+     - **ANTI-MONOTONY + PEDAGOGICAL CLARITY**: Never repeat the exact same skeleton across every book or page! Mix structured activities (`odd_one_out`, `dot_to_dot`, `word_search_kids`, `cut_and_paste`, `maze`, `matching_lines`, `counting`, `math_ops`, `reading_phonics`, `tracing_grid`, `story_page` `"layout": "full_scene"|"alternating"`, `comic_page`) AND custom **`freeform` (`elements`)** layouts — **WHILE keeping every page crystal clear and never confusing** for parents or kids (1 clear title, 1 unambiguous instruction, logical progression, clean spacing)!
 
 ---
 

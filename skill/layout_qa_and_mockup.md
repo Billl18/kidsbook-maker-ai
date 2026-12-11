@@ -5,7 +5,7 @@
 ---
 
 ## 1. Build Multi-Page Vector PDF & QA Sheets (`build_ebook.py`)
-Write `work/book_config.json` (supports `"lang": "id" | "en"`, `"paper": "A4"`, `"orientation": "portrait" | "landscape"`):
+Write `work/book_config.json` (supports `"lang": "id" | "en"`, `"paper": "A4"`, `"orientation": "portrait" | "landscape"`, **unlimited custom `"palette"` hex colors**, optional **`"chrome"`** styling `{frame, header_style, page_badge, bg_image, bg_opacity, bg_pattern}`, AND unlimited **`"freeform"` / `"elements"`** canvas blocks):
 ```json
 {
   "title": "Petualangan Huruf & Kata",
@@ -13,7 +13,15 @@ Write `work/book_config.json` (supports `"lang": "id" | "en"`, `"paper": "A4"`, 
   "lang": "id",
   "paper": "A4",
   "orientation": "portrait",
-  "preset": "botanical_sage",
+  "palette": {
+    "page_bg": "#FFFDF7",
+    "cover_bg": "#E0F2FE",
+    "accent": "#F97316",
+    "accent2": "#0284C7",
+    "card_bg": "#FFF7ED",
+    "card_border": "#FDBA74"
+  },
+  "chrome": { "frame": "dashed", "header_style": "pill", "page_badge": "corner_tag", "bg_pattern": "dots" },
   "trace_style": "single_line",
   "assets_manifest": "work/assets_manifest.json",
   "out_dir": "output/petualangan_huruf_kata",
@@ -21,6 +29,10 @@ Write `work/book_config.json` (supports `"lang": "id" | "en"`, `"paper": "A4"`, 
   "pages": [ ... ]
 }
 ```
+> **Unlimited Layout Freedom + Pedagogical Clarity:**
+> - **Cover**: Can use `"bg_image"`, `"bg_pattern"`, `"cover_card": false`, `"stickers"`, `"title_box"`, OR full custom `"elements": [...]`!
+> - **Page Types**: Beyond classic tracing/math/reading/coloring/matching/maze/comic/certificate, actively mix **`odd_one_out`** (`rows: [{"items":[...]}]`), **`dot_to_dot`** (`points: [[nx,ny],...]`, `hint_asset`), **`word_search_kids`** (`words`, `grid_size`, `word_assets`), **`cut_and_paste`** (`targets`, `cutouts`), **`story_page`** (`layout: "split"|"full_scene"|"alternating"`), AND **`freeform`** (or `"elements"` / `"decorations"` overlay on ANY page using proportional `nx, ny, nw, nh` for `card`, `rect`, `circle`, `star`, `dashed_line`, `text`, `pill_text`, `trace_text`, `guide_3line`, `image`, `checkbox`, `number_badge`, `bubble`)!
+> - **Clarity Guardrail**: Creativity NEVER excuses confusion — every page MUST keep clean margins, 1 short plain instruction so parents & kids immediately understand what to do, and zero colliding elements!
 Run:
 ```bash
 python3 scripts/build_ebook.py work/book_config.json

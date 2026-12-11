@@ -52,19 +52,25 @@ jobs:
               "slug": "uji_paud",
               "lang": "id",
               "paper": "A4",
-              "preset": "sunny_pastel",
+              "palette": {"accent": "#EA580C", "accent2": "#0284C7", "cover_bg": "#FEF3C7"},
+              "chrome": {"frame": "dashed", "header_style": "pill", "page_badge": "corner_tag", "bg_pattern": "dots"},
               "assets_manifest": "/tmp/kb_test/assets.json",
               "out_dir": "/tmp/kb_test/out",
               "qa_dir": "/tmp/kb_test/qa",
               "pages": [
-                  {"type": "cover", "title": "Uji Coba PAUD", "hero_asset": "apel"},
+                  {"type": "cover", "title": "Uji Coba PAUD", "hero_asset": "apel", "bg_image": "/tmp/kb_test/scene_01.png", "cover_card": False, "title_box": {"bg": "#FFFFFF"}},
                   {"type": "tracing_grid", "title": "Latihan Alfabet A-Z", "trace_style": "single_line"},
                   {"type": "tracing_letters", "title": "Menulis Huruf J", "hero_text": "J j", "trace_text": "J j", "word_label": "Jerapah", "asset": "apel", "trace_style": "single_line"},
                   {"type": "tracing_letters", "title": "Tebalkan Huruf G", "hero_text": "G g", "trace_text": "G g", "word_label": "Gajah", "asset": "apel", "trace_style": "outline"},
                   {"type": "reading_phonics", "title": "Baca Suku Kata", "variant": "syllable_cards", "cards": [{"syllables": ["ga", "jah"], "asset": "apel"}]},
                   {"type": "counting", "title": "Menghitung", "exercises": [{"asset": "ikan", "count": 3, "choices": [2, 3, 4]}]},
+                  {"type": "odd_one_out", "title": "Cari Yang Berbeda", "instruction": "Lingkari gambar yang tidak sama!", "rows": [{"items": ["apel", "apel", "ikan", "apel"]}]},
+                  {"type": "dot_to_dot", "title": "Hubungkan Titik", "instruction": "Tarik garis dari angka 1 sampai 5!", "points": [[0.5, 0.15], [0.8, 0.45], [0.68, 0.85], [0.32, 0.85], [0.2, 0.45]], "hint_asset": "apel"},
+                  {"type": "word_search_kids", "title": "Cari Kata", "instruction": "Temukan kata APEL dan IKAN!", "grid_size": 5, "words": ["APEL", "IKAN"], "word_assets": {"APEL": "apel", "IKAN": "ikan"}},
+                  {"type": "cut_and_paste", "title": "Gunting & Tempel", "instruction": "Cocokkan gambar ke kotak yang sesuai!", "targets": [{"label": "Apel", "hint_asset": "apel"}, {"label": "Ikan", "hint_asset": "ikan"}], "cutouts": [{"asset": "ikan", "label": "Ikan"}, {"asset": "apel", "label": "Apel"}]},
+                  {"type": "freeform", "title": "Halaman Bebas", "instruction": "Jelajahi aktivitas seru ini!", "elements": [{"kind": "card", "nx": 0.05, "ny": 0.05, "nw": 0.90, "nh": 0.35, "fill": "#EFF6FF", "stroke": "#3B82F6"}, {"kind": "pill_text", "nx": 0.15, "ny": 0.10, "nw": 0.70, "nh": 0.10, "text": "MISI PETUALANGAN"}, {"kind": "trace_text", "nx": 0.12, "ny": 0.55, "nw": 0.50, "nh": 0.20, "text": "Aa Bb"}]},
                   {"type": "matching_lines", "title": "Cocokkan Bayangan", "pairs": [{"id": "apel", "asset": "apel", "right_type": "shadow"}, {"id": "ikan", "asset": "ikan", "right_type": "shadow"}]},
-                  {"type": "story_page", "title": "Kisah Pagi", "asset": "scene_01", "text": "Matahari bersinar cerah menyapa sahabat cilik."},
+                  {"type": "story_page", "title": "Kisah Pagi", "layout": "full_scene", "asset": "scene_01", "text": "Matahari bersinar cerah menyapa sahabat cilik."},
                   {"type": "certificate", "asset": "apel"}
               ]
           }
