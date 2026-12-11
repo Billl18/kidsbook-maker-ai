@@ -74,8 +74,12 @@ Open **BOTH** mockup PNGs with `read_file` to verify high contrast, legible badg
    - `File Asli/<slug>.pdf` *(strictly 1 file only!)*
    - `Thumbnail/<slug>_thumbnail_mockup.png` & `Thumbnail/<slug>_inside_preview.png` *(Book Summary + Realistic 3D Printable Mockup)*
 4. Compute today's date in **WIB (`UTC+7`)**: **`<Hari>, DD-MM-YYYY`** (e.g., `Kamis, 10-12-2026`).
-5. **Upload `.zip` ONLY to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` in chat!)*.
-6. **Keep Chat Reply Minimal**: After completing upload & archiving, reply in chat with **NO long explanation/summary** — simply say **"Sudah beres."** (plus at most the filename/folder path if helpful).
-7. **Archive into `PAUD Ebook AI / Sudah Dieksekusi` (Visual PNG Only, NO `.txt`!)**:
-   - Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`) / `Konsep Buku`: **move** processed source image or `.txt` into `Sudah Dieksekusi`.
-   - Mode 3 (`AUTO MESIN`): Upload **`output/<slug>/<slug>_inside_preview.png`** (or `<slug>_thumbnail_mockup.png`) directly into **`Sudah Dieksekusi`** renamed as **`MESIN_<LANG_UPPER>_<Mode>_<Orient>_<Preset>_<slug>.png`** (e.g., `MESIN_EN_comic_storybook_landscape_ocean_playful_sunny_bunny_adventure.png`). **Do NOT create separate `.txt` files** — the filename + preview image captures both category tags and visual style in 1 file for future `AUTO MESIN` runs!
+5. **Create Comparison Image (`work/comparison_<slug>.png`)**:
+   ```bash
+   python3 scripts/make_comparison.py --ref <work/style_ref.png_or_character_sheet.png_or_ref_image> --result output/<slug>/<slug>_inside_preview.png output/<slug>/<slug>_thumbnail_mockup.png --out work/comparison_<slug>.png
+   ```
+6. **Upload `.zip` to Google Drive `PAUD Ebook AI / Hasil Ebook / <Hari>, DD-MM-YYYY/`** *(create date folder if missing, never duplicate; do **NOT** send `.zip` in chat)*.
+7. **Display Comparison Image in Chat (Brief Text!)**: **MUST show `work/comparison_<slug>.png` directly in chat** so the user sees `[Referensi Nano Banana | Hasil Buku AI]` at a glance, then reply simply **"Sudah beres."** (without long explanations!).
+8. **Archive into `PAUD Ebook AI / Sudah Dieksekusi` (1 Combined Comparison PNG Only, NO `.txt`!)**:
+   - Mode 1 (`01_Wajib_Mirip`) / Mode 2 (`02_Referensi_Gaya`) / `Konsep Buku`: **move** processed source image or `.txt` into `Sudah Dieksekusi` AND upload `work/comparison_<slug>.png` as **`COMPARE_<slug>.png`**.
+   - Mode 3 (`AUTO MESIN`): Upload **`work/comparison_<slug>.png`** directly into **`Sudah Dieksekusi`** renamed as **`MESIN_<LANG_UPPER>_<Mode>_<Orient>_<Preset>_<slug>.png`** (e.g., `MESIN_EN_comic_storybook_landscape_ocean_playful_sunny_bunny_adventure.png`). **Do NOT create separate `.txt` files** — the single comparison PNG holds category tags + before/after visual comparison in 1 file!
