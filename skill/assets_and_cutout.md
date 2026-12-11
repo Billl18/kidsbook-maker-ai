@@ -7,7 +7,8 @@
 
 ## 1. Two Image Strategies (Keep Total Image-Gen Calls Efficient & Within Timeout!)
 
-### Strategy A — Workbooks (`writing`, `reading`, `math`, `coloring`, `themed_bundle`): Sticker Pack Grids!
+### Strategy A — Workbooks (`writing`, `reading`, `math`, `coloring`, `themed_bundle`): `style_ref.png` + Sticker Pack Grids!
+0. **Mandatory Visual Style Reference (`AUTO MESIN`)**: Before generating the Cover & Sticker Packs in `AUTO MESIN`, **first generate `work/style_ref.png`** (a crisp visual style anchor showing your target illustration aesthetic, color harmony, line quality, and character mood), visually inspect it, and **attach `work/style_ref.png`** when generating the Cover Hero and Sticker Packs (~80–90% style coherence across the whole book!).
 1. Generate **1 Clean Cover Hero Illustration** on pure white background `#FFFFFF` (for the Cover center showcase) -> extract via:
    `python3 scripts/slice_cutouts.py work/raw_cover.png --mode single --names "cover_hero" --out-dir work/cutouts --manifest work/assets_manifest.json`
 2. Generate **1–3 Sticker Pack Sheets** (`2x2`, `3x2`, or `3x3` separated objects on **pure flat `#FFFFFF` background**, NO overlapping objects, NO drop shadows on the floor, NO text labels inside the image!):

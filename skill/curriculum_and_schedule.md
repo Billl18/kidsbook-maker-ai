@@ -11,7 +11,7 @@
    - `02_Referensi_Gaya` *(Priority #2 FIFO — inspiration image: take ~60% vibe/palette/style with a fresh theme)*
    - `Konsep Buku` *(Priority #3 FIFO — optional `.txt` custom prompt queue)*
    - `Hasil Ebook` *(WIB date folders `<Hari>, DD-MM-YYYY` -> `<slug>.zip`)*
-   - `Sudah Dieksekusi` *(archives used reference images / `.txt` concepts AND `MESIN_*` auto-run records)*
+   - `Sudah Dieksekusi` *(archives used reference images / `.txt` concepts AND **`MESIN_*.png`** visual auto-run images — NO `.txt`!)*
 
 ---
 
@@ -20,7 +20,7 @@
 - **Mode 2 (`02_Referensi_Gaya` non-empty)**: Pick 1 oldest image (`createdTime ASC`), borrow ~60% mood/style/palette with fresh theme & subjects, then move the image to `Sudah Dieksekusi`.
 - **Optional Manual Text (`Konsep Buku` non-empty)**: Pick 1 oldest `.txt`, execute, then move `.txt` to `Sudah Dieksekusi`.
 - **Mode 3 (`AUTO MESIN` — When `01`, `02`, & `Konsep Buku` are ALL empty)**:
-  1. **Token-Saving History Lookup (15–30 Files Max!)**: Query **`Sudah Dieksekusi`** filtering **`name contains 'MESIN_'`** sorted `createdTime desc`, **limit `25` entries** (`fields: id, name`). Do **NOT** scan unrelated archive files or thousands of old docs!
+  1. **Visual History Lookup (15–25 Names + 6–10 `MESIN_*.png` Images)**: Query **`Sudah Dieksekusi`** filtering **`name contains 'MESIN_'`** sorted `createdTime desc`, **limit `25` entries**, then open and **visually inspect the `6–10` newest `MESIN_*.png` images** so new covers, styles, and themes truly differ visually! Do **NOT** scan unrelated archive files beyond those!
   2. **Algorithm 1 — Language Balance (50:50 `ID` vs `EN`)**:
      - Count `MESIN_ID_` vs `MESIN_EN_` across the last 10–25 `MESIN_` entries and pick the underrepresented language (`lang`: `"id"` or `"en"`).
      - When **`lang: "en"` (Global English Market)**: Use completely natural native English (US/UK consistent), international curriculum patterns (*Phonics, Sight Words, Pre-K Math, Ages 3–5, Counting 1–20*), relatable global aesthetics, `"paper": "A4"`, and pass `--lang en` to `render_mockup.py`!
