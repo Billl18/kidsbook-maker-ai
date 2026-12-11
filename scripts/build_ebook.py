@@ -14,11 +14,17 @@ import io
 import json
 import math
 import random
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fitz  # PyMuPDF
 from PIL import Image
 from fontTools.ttLib import TTFont
+from monoline_font import draw_monoline_dotted_text, measure_monoline_width
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape, letter
 from reportlab.lib.utils import ImageReader
@@ -26,7 +32,6 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont as RLTTFont
 from reportlab.pdfgen import canvas
 
-ROOT = Path(__file__).resolve().parent.parent
 FONTS_DIR = ROOT / "fonts"
 
 PRESETS = {
@@ -257,15 +262,18 @@ def draw_vector_dotted_text(
     font_size: float,
     stroke_color: str,
     solid_mode: bool = False,
-    dash: tuple[float, float] = (3.2, 3.2),
-    line_width: float = 1.4,
+    dash: tuple[float, float] | None = None,
+    line_width: float | None = None,
 ) -> float:
-    """Draw razor-sharp dashed vector glyph outlines (or solid reference text) directly into PDF."""
+    """Draw razor-sharp dashed vector glyph outlines (or solid reference text) scaled proportionally to font_size."""
     cmap = tt_font.getBestCmap() or {}
     hmtx = tt_font["hmtx"]
     gset = tt_font.getGlyphSet()
     upem = float(tt_font["head"].unitsPerEm)
     scale = font_size / upem
+
+    eff_lw = float(line_width) if line_width is not None else max(0.36, min(1.85, font_size * 0.016))
+    eff_dash = list(dash) if dash is not None else [max(1.2, font_size * 0.050), max(1.1, font_size * 0.046)]
 
     c.saveState()
     if solid_mode:
@@ -273,8 +281,8 @@ def draw_vector_dotted_text(
         c.setStrokeColor(hex_c(stroke_color))
     else:
         c.setStrokeColor(hex_c(stroke_color))
-        c.setLineWidth(line_width)
-        c.setDash(list(dash), 0)
+        c.setLineWidth(eff_lw)
+        c.setDash(eff_dash, 0)
         c.setLineCap(1)
 
     pen_x = x
@@ -289,7 +297,7 @@ def draw_vector_dotted_text(
             pen = _TT2RLPathPen(rl_path, scale, pen_x, baseline_y)
             gset[gname].draw(pen)
             if solid_mode:
-                c.drawPath(rl_path, stroke=0, fill=1)
+                c.drawPath(rl_path, stroke=0, fill=1, fillMode=1)
             else:
                 c.drawPath(rl_path, stroke=1, fill=0)
         pen_x += adv_w * scale
@@ -307,6 +315,30 @@ def measure_tt_width(tt_font: TTFont, text: str, font_size: float) -> float:
         gname = cmap.get(ord(ch))
         w += (hmtx[gname][0] * scale) if gname else (font_size * 0.45)
     return w
+
+
+def measure_trace_width(tt_font: TTFont, text: str, font_size: float, trace_style: str = "single_line") -> float:
+    if trace_style == "single_line":
+        return measure_monoline_width(text, font_size)
+    return measure_tt_width(tt_font, text, font_size)
+
+
+def draw_trace_text(
+    c: canvas.Canvas,
+    tt_font: TTFont,
+    text: str,
+    x: float,
+    baseline_y: float,
+    font_size: float,
+    color_hex: str,
+    *,
+    trace_style: str = "single_line",
+    solid_mode: bool = False,
+) -> float:
+    """Unified dispatcher for preschool tracing ('single_line' dotted centerline vs 'outline' thicken)."""
+    if trace_style == "single_line":
+        return draw_monoline_dotted_text(c, text, x, baseline_y, font_size, color_hex, solid_mode=solid_mode)
+    return draw_vector_dotted_text(c, tt_font, text, x, baseline_y, font_size, color_hex, solid_mode=solid_mode)
 
 
 def draw_page_chrome(c: canvas.Canvas, pw: float, ph: float, preset: dict, title: str, instruction: str, page_num: int, show_chrome: bool = True):
@@ -548,31 +580,34 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
         char_big = page.get("hero_text", "A")
         trace_row_text = page.get("trace_text", char_big)
         sub_word = page.get("word_label", "")
-        hero_h = 145
+        t_style = page.get("trace_style") or preset.get("_trace_style", "single_line")
+        hero_h = 154
 
-        # Top showcase box
+        # Top showcase box (extra vertical clearance when word_label sits below descenders g/j/p/q/y)
         c.setFillColor(hex_c(preset["card_bg"]))
         c.setStrokeColor(hex_c(preset["card_border"]))
         c.setLineWidth(1.5)
         c.roundRect(left_x, content_top - hero_h, content_w, hero_h, 14, stroke=1, fill=1)
 
-        draw_vector_dotted_text(c, tt_trace, char_big, left_x + 28, content_top - 108, 92, preset["accent"], solid_mode=True)
         if sub_word:
+            draw_vector_dotted_text(c, tt_trace, char_big, left_x + 28, content_top - 80, 74, preset["accent"], solid_mode=True)
             c.setFillColor(hex_c(preset["body"]))
             c.setFont("TitleFont", 22)
-            c.drawString(left_x + 30, content_top - 134, sub_word)
+            c.drawString(left_x + 30, content_top - 138, sub_word)
+        else:
+            draw_vector_dotted_text(c, tt_trace, char_big, left_x + 28, content_top - 108, 92, preset["accent"], solid_mode=True)
 
         ak = page.get("asset")
         if ak and ak in assets:
             draw_fit_image(c, assets[ak]["path"], left_x + content_w - 145, content_top - hero_h + 10, 125, hero_h - 20)
 
         # Tracing practice rows
-        rows_area_top = content_top - hero_h - 22
+        rows_area_top = content_top - hero_h - 20
         num_rows = int(page.get("rows", 4))
         row_h = (rows_area_top - content_bot) / max(1, num_rows)
         cap_h = min(64.0, row_h * 0.62)
         fsize = cap_h / 0.72
-        item_w = measure_tt_width(tt_trace, trace_row_text, fsize)
+        item_w = measure_trace_width(tt_trace, trace_row_text, fsize, t_style)
         gap_w = max(24.0, fsize * 0.45)
 
         for r in range(num_rows):
@@ -587,12 +622,46 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
                 if r >= blank_from and i > 0:
                     break
                 is_solid = (i == 0 and r == 0)
-                draw_vector_dotted_text(
+                draw_trace_text(
                     c, tt_trace, trace_row_text, cx, base_y, fsize,
                     preset["title"] if is_solid else preset["trace_stroke"],
+                    trace_style=t_style,
                     solid_mode=is_solid,
                 )
                 cx += item_w + gap_w
+
+    elif ptype == "tracing_grid":
+        default_alpha = [f"{chr(65 + i)}{chr(97 + i)}" for i in range(26)]
+        items = page.get("items", default_alpha)
+        cols = int(page.get("cols", 4))
+        t_style = page.get("trace_style") or preset.get("_trace_style", "single_line")
+        rows_g = max(1, math.ceil(len(items) / cols))
+        cell_w = content_w / cols
+        cell_h = (content_top - content_bot) / rows_g
+        cap_h = min(cell_h * 0.56, cell_w * 0.42)
+        fsize = cap_h / 0.72
+
+        # Outer grid box & inner clean cell borders
+        c.saveState()
+        c.setStrokeColor(hex_c(preset["card_border"]))
+        c.setLineWidth(1.2)
+        c.rect(left_x, content_bot, content_w, content_top - content_bot, stroke=1, fill=0)
+        for rr in range(1, rows_g):
+            gy = content_top - rr * cell_h
+            c.line(left_x, gy, left_x + content_w, gy)
+        for cc in range(1, cols):
+            gx = left_x + cc * cell_w
+            c.line(gx, content_bot, gx, content_top)
+        c.restoreState()
+
+        for idx, tok in enumerate(items):
+            rr, cc = divmod(idx, cols)
+            cx0 = left_x + cc * cell_w
+            cy0 = content_top - (rr + 1) * cell_h
+            tw = measure_trace_width(tt_trace, tok, fsize, t_style)
+            tx = cx0 + (cell_w - tw) / 2.0
+            ty = cy0 + (cell_h - cap_h) / 2.0 + fsize * 0.09
+            draw_trace_text(c, tt_trace, tok, tx, ty, fsize, preset["trace_stroke"], trace_style=t_style, solid_mode=False)
 
     elif ptype == "coloring":
         label_h = 92 if page.get("word_label") else 10
@@ -601,9 +670,10 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
             draw_fit_image(c, assets[ak]["path"], left_x + 12, content_bot + label_h, content_w - 24, (content_top - content_bot) - label_h - 8)
         lbl = page.get("word_label", "")
         if lbl:
+            t_style = page.get("trace_style") or preset.get("_trace_style", "single_line")
             draw_3line_handwriting_guide(c, left_x + 40, left_x + content_w - 40, content_bot + 16, 48, preset["guide_line"])
-            lw = measure_tt_width(tt_trace, lbl, 58)
-            draw_vector_dotted_text(c, tt_trace, lbl, left_x + (content_w - lw) / 2, content_bot + 16, 58, preset["trace_stroke"], solid_mode=False, line_width=1.6)
+            lw = measure_trace_width(tt_trace, lbl, 58, t_style)
+            draw_trace_text(c, tt_trace, lbl, left_x + (content_w - lw) / 2, content_bot + 16, 58, preset["trace_stroke"], trace_style=t_style, solid_mode=False)
 
     elif ptype in ("counting", "math_ops"):
         exercises = page.get("exercises", [])
@@ -744,10 +814,11 @@ def render_page(c: canvas.Canvas, pw: float, ph: float, preset: dict, page: dict
                 c.setFont("TitleFont", 26)
                 c.setFillColor(hex_c(preset["title"]))
                 c.drawCentredString(cx + cw / 2, cy + ch * 0.22, word_txt)
-                # Dotted trace below
+                # Dotted trace below (respects trace_style + proportionally scaled thin stroke!)
                 plain = "".join(syls)
-                pw_t = measure_tt_width(tt_trace, plain, 28)
-                draw_vector_dotted_text(c, tt_trace, plain, cx + (cw - pw_t) / 2, cy + 16, 28, preset["trace_stroke"])
+                t_style = card.get("trace_style") or page.get("trace_style") or preset.get("_trace_style", "single_line")
+                pw_t = measure_trace_width(tt_trace, plain, 28, t_style)
+                draw_trace_text(c, tt_trace, plain, cx + (cw - pw_t) / 2, cy + 16, 28, preset["trace_stroke"], trace_style=t_style, solid_mode=False)
         else:
             # pick_word: picture + 3 word pills
             n_c = len(cards)
@@ -1091,13 +1162,19 @@ def build_ebook(config_path: Path) -> Path:
     out_pdf = out_dir / f"{slug}.pdf"
 
     preset_name = cfg.get("preset", "sunny_pastel")
-    preset = PRESETS.get(preset_name, PRESETS["sunny_pastel"])
+    preset = dict(PRESETS.get(preset_name, PRESETS["sunny_pastel"]))
+    preset["_trace_style"] = cfg.get("trace_style", "single_line")
 
     manifest_path = Path(cfg["assets_manifest"]) if "assets_manifest" in cfg else None
     assets = json.loads(manifest_path.read_text(encoding="utf-8-sig")) if (manifest_path and manifest_path.is_file()) else {}
 
     reg = register_fonts()
     tt_trace = TTFont(reg["TitleFont"])
+    try:
+        from fontTools.ttLib.removeOverlaps import removeOverlaps
+        removeOverlaps(tt_trace)
+    except Exception:
+        pass
 
     c = canvas.Canvas(str(out_pdf), pagesize=pagesize)
     c.setTitle(cfg.get("title", slug))

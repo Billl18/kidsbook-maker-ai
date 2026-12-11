@@ -23,7 +23,7 @@ jobs:
           bash scripts/setup.sh
 
       - name: Syntax check all Python scripts
-        run: python3 -m py_compile scripts/slice_cutouts.py scripts/build_ebook.py scripts/render_mockup.py scripts/pack_output.py
+        run: python3 -m py_compile scripts/slice_cutouts.py scripts/monoline_font.py scripts/build_ebook.py scripts/render_mockup.py scripts/pack_output.py
 
       - name: Run full Linux smoke test (cutout + scene -> optimized ebook PDF -> mockup -> zip)
         run: |
@@ -58,7 +58,10 @@ jobs:
               "qa_dir": "/tmp/kb_test/qa",
               "pages": [
                   {"type": "cover", "title": "Uji Coba PAUD", "hero_asset": "apel"},
-                  {"type": "tracing_letters", "title": "Menulis Huruf A", "hero_text": "A a", "trace_text": "A a", "asset": "apel"},
+                  {"type": "tracing_grid", "title": "Latihan Alfabet A-Z", "trace_style": "single_line"},
+                  {"type": "tracing_letters", "title": "Menulis Huruf J", "hero_text": "J j", "trace_text": "J j", "word_label": "Jerapah", "asset": "apel", "trace_style": "single_line"},
+                  {"type": "tracing_letters", "title": "Tebalkan Huruf G", "hero_text": "G g", "trace_text": "G g", "word_label": "Gajah", "asset": "apel", "trace_style": "outline"},
+                  {"type": "reading_phonics", "title": "Baca Suku Kata", "variant": "syllable_cards", "cards": [{"syllables": ["ga", "jah"], "asset": "apel"}]},
                   {"type": "counting", "title": "Menghitung", "exercises": [{"asset": "ikan", "count": 3, "choices": [2, 3, 4]}]},
                   {"type": "matching_lines", "title": "Cocokkan Bayangan", "pairs": [{"id": "apel", "asset": "apel", "right_type": "shadow"}, {"id": "ikan", "asset": "ikan", "right_type": "shadow"}]},
                   {"type": "story_page", "title": "Kisah Pagi", "asset": "scene_01", "text": "Matahari bersinar cerah menyapa sahabat cilik."},

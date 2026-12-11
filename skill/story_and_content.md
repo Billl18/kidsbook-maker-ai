@@ -18,11 +18,14 @@
 
 ## 2. Mode-Specific Content Blueprints
 
-### A. `focus_writing` (18–26 pages)
+### A. `focus_writing` (18–26 pages) — 2 Kategori Gaya Tracing (`single_line` Utama ~70% vs `outline` ~30%)
+- **Pilih `"trace_style"` di `book_config.json`** (atau per halaman):
+  - **`"single_line"` (UTAMA ~70% — paling fungsional seperti worksheet sekolah):** Satu garis titik-titik tunggal di poros tengah huruf/angka (`Aa Bb Cc ... Zz`, `1 2 3`), menggunakan `scripts/monoline_font.py` tanpa garis ganda membingungkan! Sangat ideal untuk anak berlatih alur goresan menulis sebenarnya dan untuk huruf kecil.
+  - **`"outline"` (~30% variasi menebalkan huruf):** Huruf gelembung putus-putus (*bubble trace*) berketebalan tipis proporsional dan bebas celah/overlap, cocok untuk pengenalan bentuk huruf besar atau sesi mewarnai/menebalkan.
 - Progress gently from easy to harder within the SAME book:
   - Pages 1–2: Cover + `owner_page`
   - Pages 3–6: `tracing_lines` (straight -> wave -> zigzag -> bumps -> arch)
-  - Pages 7–20+: `tracing_letters` or `tracing_numbers` (grouped logically, e.g., focus vowel `A, I, U, E, O` + consonants `B, C, D, F, G...` OR numbers `1..10`, each paired with a relevant cutout illustration & short label!)
+  - Pages 7–20+: `tracing_letters` / `tracing_numbers` / `tracing_words` + **`tracing_grid`** (sheet ringkasan kotak `Aa..Zz` 4 kolom bergaya `single_line` untuk latihan master lengkap!)
   - Final page: `certificate`
 
 ### B. `focus_reading` (18–24 pages)
