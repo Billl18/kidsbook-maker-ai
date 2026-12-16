@@ -316,9 +316,9 @@ def main() -> int:
     out_dir = Path(args.out_dir)
     bg_p = Path(args.bg_image) if args.bg_image else None
 
-    render_front_cover(pdf_path, out_dir / f"01_{slug}_cover.png")
-    render_hero_mockup(pdf_path, out_dir / f"02_{slug}_thumbnail_mockup.png", title, badge, age, bg_p, args.theme, lang=args.lang)
-    render_inside_preview(pdf_path, out_dir / f"03_{slug}_inside_preview.png", inside_hdr, bg_p, args.theme)
+    render_front_cover(pdf_path, out_dir / f"{slug}_01.png")
+    render_hero_mockup(pdf_path, out_dir / f"{slug}_02.png", title, badge, age, bg_p, args.theme, lang=args.lang)
+    render_inside_preview(pdf_path, out_dir / f"{slug}_03.png", inside_hdr, bg_p, args.theme)
     return 0
 
 

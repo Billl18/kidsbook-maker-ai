@@ -53,14 +53,13 @@ def pack_folder(src_dir: Path, zip_path: Path) -> list[str]:
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         m = masters[0]
         comp_m = zipfile.ZIP_STORED if m.suffix.lower() == ".mp4" else zipfile.ZIP_DEFLATED
-        arc_m = f"File Asli/{m.name}"
-        zf.write(m, arcname=arc_m, compress_type=comp_m)
-        entries.append(arc_m)
+        zf.write(m, arcname=m.name, compress_type=comp_m)
+        entries.append(m.name)
 
-        for t in thumbs:
-            arc_t = f"Thumbnail/{t.name}"
+        for idx, t in enumerate(thumbs, start=1):
+            arc_t = f"{m.stem}_{idx:02d}{t.suffix.lower()}" if len(thumbs) > 1 else f"{m.stem}{t.suffix.lower()}"
             if arc_t in used_arcs:
-                arc_t = f"Thumbnail/{t.parent.name}_{t.name}"
+                arc_t = t.name
             used_arcs.add(arc_t)
             zf.write(t, arcname=arc_t, compress_type=zipfile.ZIP_DEFLATED)
             entries.append(arc_t)
